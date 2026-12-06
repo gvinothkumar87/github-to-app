@@ -1,3 +1,6 @@
+import { getLiveReadClient, useLiveRevision } from '@/integrations/powersync/runtime';
+import { getPartyDisplayName } from '@/utils/partyDisplayName';
+import { prepareMamulReceipt, postMamulReceipt, type MamulReceipt } from '@/services/mamulReceipt';
 import { PartyStatusButton } from './PartyStatusButton';
 import React, { useState, useEffect } from 'react';
 import Layout from './Layout';
@@ -32,8 +35,10 @@ import { useLocations } from '@/hooks/useLocations';
 import { OutwardEntrySummary } from './OutwardEntrySummary';
 
 export const TransitLogbook = () => {
+  const liveRevision = useLiveRevision(['outward_entries', 'customers', 'items', 'sales']);
   const { language, getDisplayName } = useLanguage();
   const { toast } = useToast();
+  const [loadCustomerId, setLoadCustomerId] = useState('all');
   const [activeTab, setActiveTab] = useState('entries');
   const { locations } = useLocations();
   const [selectedLocation, setSelectedLocation] = useState<string>('all');
@@ -42,6 +47,7 @@ export const TransitLogbook = () => {
 
   // Data states
   const [entries, setEntries] = useState<OutwardEntry[]>([]);
+  const loadWeightEntries = entries.filter(entry => loadCustomerId === 'all' || entry.customer_id === loadCustomerId);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(false);
@@ -49,6 +55,45 @@ export const TransitLogbook = () => {
   // Load weight input tracking
   const [loadWeights, setLoadWeights] = useState<{ [key: string]: string }>({});
   const [photoData, setPhotoData] = useState<{ [key: string]: string }>({});
+  const [pendingMamul, setPendingMamul] = useState<MamulReceipt | null>(null);
+  const [retryingMamul, setRetryingMamul] = useState(false);
+  const [mamulLoadNumber, setMamulLoadNumber] = useState('');
+
+  const retryMamul = async () => {
+    if (retryingMamul) return;
+    const serial = Number(mamulLoadNumber);
+    if (!pendingMamul && (!Number.isSafeInteger(serial) || serial <= 0)) {
+      toast({ variant: 'destructive', title: 'Enter the completed load serial number' });
+      return;
+    }
+    setRetryingMamul(true);
+    try {
+      let receipt = pendingMamul;
+      if (!receipt) {
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError || !user) throw new Error('Sign in to retry a Mamul receipt.');
+        const { data: load, error } = await supabase.from('outward_entries')
+          .select('id, item_id, net_weight, load_weight_updated_by')
+          .eq('serial_no', serial).eq('is_completed', true).not('load_weight_updated_at', 'is', null).maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!load || load.net_weight == null) throw new Error('No completed weighment found for that load serial number.');
+        if (load.load_weight_updated_by && load.load_weight_updated_by !== user.id) {
+          throw new Error('Sign in as the user who saved this load weight.');
+        }
+        receipt = await prepareMamulReceipt(load.id, load.item_id, load.net_weight);
+        if (!receipt) throw new Error('The item Mamul rate and saved net weight calculate a zero receipt.');
+      }
+      await postMamulReceipt(receipt);
+      setMamulLoadNumber('');
+      setPendingMamul(null);
+      toast({ title: 'Mamul receipt recorded' });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Load saved. Mamul receipt needs attention.', description: (error as Error).message });
+    } finally {
+      setRetryingMamul(false);
+    }
+  };
+
   const [uploadingMap, setUploadingMap] = useState<{ [key: string]: boolean }>({});
 
   // Reports filters
@@ -74,7 +119,7 @@ export const TransitLogbook = () => {
     } else if (activeTab === 'direct-sales' || activeTab === 'outward-sales' || activeTab === 'sales-ledger' || activeTab === 'amount-received') {
       // These tabs handle their own data fetching
     }
-  }, [activeTab]);
+  }, [activeTab, liveRevision]);
 
   // Trigger report data refresh when filters change
   useEffect(() => {
@@ -91,7 +136,7 @@ export const TransitLogbook = () => {
     tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
     const tenDaysAgoFormatted = tenDaysAgo.toISOString().split('T')[0];
 
-    const { data, error } = await supabase
+    const { data, error } = await getLiveReadClient()
       .from('outward_entries')
       .select(`
         *,
@@ -117,7 +162,7 @@ export const TransitLogbook = () => {
   // Separate function to fetch only pending load weight entries
   const fetchPendingEntries = async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    const { data, error } = await getLiveReadClient()
       .from('outward_entries')
       .select(`
         *,
@@ -142,7 +187,7 @@ export const TransitLogbook = () => {
 
   const fetchCustomers = async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    const { data, error } = await getLiveReadClient()
       .from('customers')
       .select('*')
       .order('name_english');
@@ -159,7 +204,7 @@ export const TransitLogbook = () => {
     setLoading(true);
     try {
       // Fetch sales with outward entries
-      let query = supabase
+      let query = getLiveReadClient()
         .from('sales')
         .select(`
           *,
@@ -218,7 +263,7 @@ export const TransitLogbook = () => {
 
   const fetchItems = async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    const { data, error } = await getLiveReadClient()
       .from('items')
       .select('*')
       .order('name_english');
@@ -257,6 +302,7 @@ export const TransitLogbook = () => {
   };
 
   const updateLoadWeight = async (entry: any, loadWeight: number) => {
+    if (uploadingMap[entry.id] || pendingMamul) return;
     try {
       if (!photoData[entry.id]) {
         toast({
@@ -267,7 +313,7 @@ export const TransitLogbook = () => {
         return;
       }
 
-      if (loadWeight <= entry.empty_weight) {
+      if (!Number.isFinite(loadWeight) || loadWeight <= entry.empty_weight) {
         toast({
           variant: 'destructive',
           title: language === 'english' ? 'Invalid weight' : 'தவறான எடை',
@@ -277,6 +323,9 @@ export const TransitLogbook = () => {
       }
 
       setUploadingMap(prev => ({ ...prev, [entry.id]: true }));
+
+      const netWeight = loadWeight - entry.empty_weight;
+      const receipt = await prepareMamulReceipt(entry.id, entry.item_id, netWeight);
 
       // Compress then upload via edge function
       const { compressDataUrl } = await import('@/lib/image');
@@ -315,9 +364,7 @@ export const TransitLogbook = () => {
         throw new Error('No URL returned from upload');
       }
 
-      const netWeight = loadWeight - entry.empty_weight;
-
-      const { error } = await supabase
+      const { data: savedLoad, error } = await supabase
         .from('outward_entries')
         .update({
           load_weight: loadWeight,
@@ -325,12 +372,24 @@ export const TransitLogbook = () => {
           load_weight_photo_url: viewUrl,
           load_weight_updated_at: new Date().toISOString(),
           is_completed: true,
+          ...(receipt && { load_weight_updated_by: receipt.userId }),
         })
-        .eq('id', entry.id);
+        .eq('id', entry.id).select('id').single();
 
-      if (error) throw error;
+      if (error || !savedLoad) throw new Error(error?.message ?? 'Load weight could not be saved.');
 
-      toast({
+      let receiptFailed = false;
+      if (receipt) {
+        try {
+          await postMamulReceipt(receipt);
+        } catch (error) {
+          receiptFailed = true;
+          setPendingMamul(receipt);
+          toast({ variant: 'destructive', title: 'Load saved. Mamul receipt needs attention.', description: (error as Error).message });
+        }
+      }
+
+      if (!receiptFailed) toast({
         title: language === 'english' ? 'Success' : 'வெற்றி',
         description: language === 'english' ? 'Load weight updated successfully' : 'மொத்த எடை வெற்றிகரமாக புதுப்பிக்கப்பட்டது',
       });
@@ -366,7 +425,7 @@ export const TransitLogbook = () => {
         return {
           'Bill No': entry.bill_serial_no || '-',
           'Date': format(new Date(entry.sale_date), 'dd/MM/yyyy'),
-          'Customer': entry.customers ? getDisplayName(entry.customers) : '-',
+          'Customer': entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-',
           'Item': entry.items ? getDisplayName(entry.items) : '-',
           'Lorry No': entry.outward_entries?.lorry_no || '-',
           'Net Weight': entry.quantity,
@@ -415,7 +474,7 @@ export const TransitLogbook = () => {
         return [
           entry.bill_serial_no || '-',
           format(new Date(entry.sale_date), 'dd/MM/yyyy'),
-          entry.customers ? getDisplayName(entry.customers) : '-',
+          entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-',
           entry.items ? getDisplayName(entry.items) : '-',
           entry.outward_entries?.lorry_no || '-',
           entry.quantity.toString(),
@@ -572,7 +631,7 @@ export const TransitLogbook = () => {
                         <span className="font-medium">
                           {language === 'english' ? 'Customer: ' : 'வாடிக்கையாளர்: '}
                         </span>
-                        {entry.customers ? getDisplayName(entry.customers) : '-'}
+                        {entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-'}
                       </div>
                       <div>
                         <span className="font-medium">
@@ -645,7 +704,7 @@ export const TransitLogbook = () => {
                       <TableRow key={entry.id}>
                         <TableCell className="font-medium">{entry.serial_no}</TableCell>
                         <TableCell>{new Date(entry.entry_date).toLocaleDateString()}</TableCell>
-                        <TableCell>{entry.customers ? getDisplayName(entry.customers) : '-'}</TableCell>
+                        <TableCell>{entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-'}</TableCell>
                         <TableCell>{entry.items ? getDisplayName(entry.items) : '-'}</TableCell>
                         <TableCell>
                           {entry.loading_place || '-'}
@@ -772,6 +831,23 @@ export const TransitLogbook = () => {
 
         {activeTab === 'load-weight' && (
           <div className="grid gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Retry Mamul receipt for a completed load</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-wrap items-end gap-2">
+                {!pendingMamul && (
+                  <label className="space-y-1">
+                    <span>Load serial number</span>
+                    <Input type="number" min="1" step="1" value={mamulLoadNumber}
+                      onChange={event => setMamulLoadNumber(event.target.value)} />
+                  </label>
+                )}
+                <Button type="button" variant="outline" disabled={retryingMamul} onClick={retryMamul}>
+                  {retryingMamul ? 'Retrying…' : 'Retry Mamul Receipt'}
+                </Button>
+              </CardContent>
+            </Card>
             <Card className="shadow-card bg-gradient-card">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -780,9 +856,21 @@ export const TransitLogbook = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent>
+                <div className="mb-4 max-w-md">
+                  <label htmlFor="load-customer" className="text-sm font-medium">{language === 'english' ? 'Select Customer' : 'வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்'}</label>
+                  <Select value={loadCustomerId} onValueChange={setLoadCustomerId}>
+                    <SelectTrigger id="load-customer"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{language === 'english' ? 'All Customers' : 'அனைத்து வாடிக்கையாளர்கள்'}</SelectItem>
+                      {customers.filter(customer => entries.some(entry => entry.customer_id === customer.id)).map(customer => (
+                        <SelectItem key={customer.id} value={customer.id}>{getPartyDisplayName(customer, getDisplayName)} ({customer.code})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 {/* Mobile optimized layout */}
                 <div className="block md:hidden space-y-4">
-                  {entries.map((entry) => (
+                  {loadWeightEntries.map((entry) => (
                     <Card key={entry.id} className="p-4 space-y-3">
                       <div className="flex justify-between items-start">
                         <div>
@@ -801,7 +889,7 @@ export const TransitLogbook = () => {
                           <span className="font-medium">
                             {language === 'english' ? 'Customer: ' : 'வாடிக்கையாளர்: '}
                           </span>
-                          {entry.customers ? getDisplayName(entry.customers) : '-'}
+                          {entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-'}
                         </div>
                         <div>
                           <span className="font-medium">
@@ -896,7 +984,7 @@ export const TransitLogbook = () => {
                               updateLoadWeight(entry, value);
                             }
                           }}
-                          disabled={uploadingMap[entry.id]}
+                          disabled={Boolean(pendingMamul) || uploadingMap[entry.id]}
                           className="w-full"
                         >
                           {uploadingMap[entry.id]
@@ -907,7 +995,7 @@ export const TransitLogbook = () => {
                     </Card>
                   ))}
 
-                  {entries.length === 0 && (
+                  {loadWeightEntries.length === 0 && (
                     <div className="text-center py-8 text-muted-foreground">
                       {language === 'english'
                         ? 'No pending load weight entries'
@@ -934,12 +1022,12 @@ export const TransitLogbook = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {entries.map((entry) => (
+                      {loadWeightEntries.map((entry) => (
                         <React.Fragment key={entry.id}>
                           <TableRow>
                             <TableCell className="font-medium">{entry.serial_no}</TableCell>
                             <TableCell>{new Date(entry.entry_date).toLocaleDateString()}</TableCell>
-                            <TableCell>{entry.customers ? getDisplayName(entry.customers) : '-'}</TableCell>
+                            <TableCell>{entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-'}</TableCell>
                             <TableCell>{entry.items ? getDisplayName(entry.items) : '-'}</TableCell>
                             <TableCell>
                               {entry.loading_place || '-'}
@@ -995,7 +1083,7 @@ export const TransitLogbook = () => {
                             <TableCell>
                               <Button
                                 size="sm"
-                                disabled={!photoData[entry.id] || uploadingMap[entry.id]}
+                                disabled={Boolean(pendingMamul) || !photoData[entry.id] || uploadingMap[entry.id]}
                                 onClick={() => {
                                   const value = parseFloat(loadWeights[entry.id] || '0');
                                   if (value > 0) {
@@ -1021,7 +1109,7 @@ export const TransitLogbook = () => {
                         </React.Fragment>
                       ))}
 
-                      {entries.length === 0 && (
+                      {loadWeightEntries.length === 0 && (
                         <TableRow>
                           <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
                             {language === 'english'
@@ -1251,7 +1339,7 @@ export const TransitLogbook = () => {
                               <span className="font-medium">
                                 {language === 'english' ? 'Customer: ' : 'வாடிக்கையாளர்: '}
                               </span>
-                              {entry.customers ? getDisplayName(entry.customers) : '-'}
+                              {entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-'}
                             </div>
                             <div>
                               <span className="font-medium">
@@ -1342,7 +1430,7 @@ export const TransitLogbook = () => {
                             <TableRow key={entry.id}>
                               <TableCell className="font-medium">{entry.bill_serial_no || '-'}</TableCell>
                               <TableCell>{format(new Date(entry.sale_date), 'dd/MM/yyyy')}</TableCell>
-                              <TableCell>{entry.customers ? getDisplayName(entry.customers) : '-'}</TableCell>
+                              <TableCell>{entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-'}</TableCell>
                               <TableCell>{entry.items ? getDisplayName(entry.items) : '-'}</TableCell>
                               <TableCell className="font-mono">{entry.outward_entries?.lorry_no || '-'}</TableCell>
                               <TableCell>{entry.quantity} KG</TableCell>

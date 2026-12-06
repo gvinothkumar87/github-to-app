@@ -7,6 +7,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 
 interface ShipToAddressSelectProps {
   customerId: string;
+  autoSelectDefault?: boolean;
   customer?: Customer | null;
   value: string | null;
   onChange: (value: string | null, address: CustomerShipAddress | null) => void;
@@ -14,11 +15,15 @@ interface ShipToAddressSelectProps {
 
 const BILL_TO_VALUE = '__bill_to__';
 
-export const ShipToAddressSelect = ({ customerId, customer, value, onChange }: ShipToAddressSelectProps) => {
+export const ShipToAddressSelect = ({ customerId, customer, value, onChange, autoSelectDefault = true }: ShipToAddressSelectProps) => {
   const { language, getDisplayName } = useLanguage();
+  const [loading, setLoading] = useState(true);
   const [addresses, setAddresses] = useState<CustomerShipAddress[]>([]);
 
   useEffect(() => {
+    let cancelled = false;
+    setAddresses([]);
+    setLoading(Boolean(customerId));
     if (!customerId) {
       setAddresses([]);
       onChange(null, null);
@@ -33,6 +38,8 @@ export const ShipToAddressSelect = ({ customerId, customer, value, onChange }: S
       .order('is_default', { ascending: false })
       .order('label')
       .then(({ data, error }) => {
+        if (cancelled) return;
+        setLoading(false);
         if (error) {
           console.error('Error fetching ship-to addresses:', error);
           setAddresses([]);
@@ -41,14 +48,20 @@ export const ShipToAddressSelect = ({ customerId, customer, value, onChange }: S
 
         const rows = (data || []) as CustomerShipAddress[];
         setAddresses(rows);
-        if (!value) {
-          const defaultAddress = rows.find(addr => addr.is_default) || null;
-          if (defaultAddress) onChange(defaultAddress.id, defaultAddress);
-        } else if (value !== BILL_TO_VALUE && !rows.some(addr => addr.id === value)) {
+        const selectedAddress = rows.find(addr => addr.id === value);
+        if (selectedAddress) {
+          onChange(selectedAddress.id, selectedAddress);
+        } else if (autoSelectDefault && value !== BILL_TO_VALUE) {
+          // Older customers may have shipping locations without a default flag.
+          const defaultAddress = rows.find(addr => addr.is_default) || rows[0] || null;
+          onChange(defaultAddress?.id || null, defaultAddress);
+        } else if (value && value !== BILL_TO_VALUE) {
           onChange(null, null);
         }
       });
-  }, [customerId]);
+
+    return () => { cancelled = true; };
+  }, [customerId, autoSelectDefault]);
 
   if (!customerId) return null;
 
@@ -56,7 +69,8 @@ export const ShipToAddressSelect = ({ customerId, customer, value, onChange }: S
     <div className="space-y-2">
       <Label>{language === 'english' ? 'Ship To Address' : 'அனுப்பும் முகவரி'}</Label>
       <Select
-        value={value || BILL_TO_VALUE}
+        disabled={loading}
+        value={loading ? '' : value || BILL_TO_VALUE}
         onValueChange={(nextValue) => {
           if (nextValue === BILL_TO_VALUE) {
             onChange(null, null);
@@ -67,7 +81,9 @@ export const ShipToAddressSelect = ({ customerId, customer, value, onChange }: S
         }}
       >
         <SelectTrigger>
-          <SelectValue placeholder={language === 'english' ? 'Select ship-to address' : 'அனுப்பும் முகவரியை தேர்ந்தெடுக்கவும்'} />
+          <SelectValue placeholder={loading
+            ? (language === 'english' ? 'Loading ship-to addresses...' : 'அனுப்பும் முகவரிகளை ஏற்றுகிறது...')
+            : (language === 'english' ? 'Select ship-to address' : 'அனுப்பும் முகவரியை தேர்ந்தெடுக்கவும்')} />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={BILL_TO_VALUE}>

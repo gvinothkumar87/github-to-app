@@ -33,6 +33,7 @@ export const ItemForm: React.FC<ItemFormProps> = ({ item, onSuccess, onCancel })
     gst_percentage: item?.gst_percentage || 0,
     opening_stock: item?.opening_stock || 0,
     kooli: item?.kooli || 0,
+    mamul: item?.mamul?.toString() ?? '0',
     description_english: item?.description_english || '',
     description_tamil: item?.description_tamil || '',
   });
@@ -73,10 +74,11 @@ export const ItemForm: React.FC<ItemFormProps> = ({ item, onSuccess, onCancel })
     setLoading(true);
 
     try {
+      const itemData = { ...formData, mamul: Number(formData.mamul) };
       if (item) {
         const { error } = await supabase
           .from('items')
-          .update(formData)
+          .update(itemData)
           .eq('id', item.id);
 
         if (error) throw error;
@@ -88,7 +90,7 @@ export const ItemForm: React.FC<ItemFormProps> = ({ item, onSuccess, onCancel })
       } else {
         const { error } = await supabase
           .from('items')
-          .insert([formData]);
+          .insert([itemData]);
 
         if (error) throw error;
 
@@ -219,6 +221,20 @@ export const ItemForm: React.FC<ItemFormProps> = ({ item, onSuccess, onCancel })
                 value={formData.gst_percentage}
                 onChange={(e) => setFormData({ ...formData, gst_percentage: parseFloat(e.target.value) || 0 })}
                 placeholder={language === 'english' ? 'e.g., 18.00' : 'உதா: 18.00'}
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="mamul">
+                {language === 'english' ? 'Mamul' : 'மாமூல்'}
+              </Label>
+              <Input
+                id="mamul"
+                type="number"
+                min="0"
+                step="0.01"
+                value={formData.mamul}
+                onChange={(e) => setFormData({ ...formData, mamul: e.target.value })}
               />
             </div>
 

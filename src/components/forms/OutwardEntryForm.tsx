@@ -1,3 +1,4 @@
+import { getPartyDisplayName } from '@/utils/partyDisplayName';
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { useLocations } from '@/hooks/useLocations';
@@ -332,7 +333,7 @@ export const OutwardEntryForm: React.FC<OutwardEntryFormProps> = ({ onSuccess, o
                 <SelectContent>
                   {customers.map((customer) => (
                     <SelectItem key={customer.id} value={customer.id}>
-                      {getDisplayName(customer)} ({customer.code})
+                      {getPartyDisplayName(customer, getDisplayName)} ({customer.code})
                     </SelectItem>
                   ))}
                 </SelectContent>

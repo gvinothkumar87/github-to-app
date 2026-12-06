@@ -1,7 +1,7 @@
 import type { Customer, Item } from '@/types';
 import { SaleConfirmationDialog } from '@/components/SaleConfirmationDialog';
 import { isActiveParty } from '@/utils/partyStatus';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +21,7 @@ const MobileSalesForm: React.FC = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const { outwardEntryId } = useParams();
+  const appliedOutwardEntryId = useRef<string>();
   const [loading, setLoading] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
 
@@ -29,6 +30,7 @@ const MobileSalesForm: React.FC = () => {
   const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true });
   const { data: items } = useEnhancedOfflineData('offline_items', [], { autoSync: true });
 
+  const [selectedProductId, setSelectedProductId] = useState('');
   const [selectedEntry, setSelectedEntry] = useState<any>(null);
   const [formData, setFormData] = useState({
     outward_entry_id: outwardEntryId || '',
@@ -58,9 +60,11 @@ const MobileSalesForm: React.FC = () => {
   }, [selectedEntry, useSpecialSerial, formData.bill_serial_no]);
 
   useEffect(() => {
-    if (outwardEntryId) {
+    if (outwardEntryId && appliedOutwardEntryId.current !== outwardEntryId) {
       const entry = outwardEntries.find((e: any) => e.id === outwardEntryId) as any;
       if (entry && isActiveParty(customers.find((c: any) => c.id === entry.customer_id) as any)) {
+        appliedOutwardEntryId.current = outwardEntryId;
+        setSelectedProductId(entry.item_id);
         setSelectedEntry(entry);
         setFormData(prev => ({
           ...prev,
@@ -102,6 +106,11 @@ const MobileSalesForm: React.FC = () => {
   const salesOutwardEntryIds = new Set(
     (salesData || []).map((sale: any) => sale.outward_entry_id).filter(Boolean)
   );
+
+  const availableEntries = outwardEntries.filter((entry: any) =>
+    entry.is_completed && !salesOutwardEntryIds.has(entry.id) &&
+    isActiveParty(customers.find((c: any) => c.id === entry.customer_id) as any));
+  const filteredOutwardEntries = availableEntries.filter((entry: any) => entry.item_id === selectedProductId);
 
   // Generate special serial (D-series)
   const generateSpecialSerial = async (): Promise<string> => {
@@ -288,13 +297,29 @@ const MobileSalesForm: React.FC = () => {
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
+                <Label htmlFor="transit-product">{language === 'english' ? 'Select Product *' : 'பொருளைத் தேர்ந்தெடுக்கவும் *'}</Label>
+                <Select value={selectedProductId} onValueChange={id => {
+                  setSelectedProductId(id);
+                  setSelectedEntry(null);
+                  setFormData(prev => ({ ...prev, outward_entry_id: '', customer_id: '', item_id: '', quantity: '', rate: '', total_amount: '', bill_serial_no: '' }));
+                  setUseSpecialSerial(false);
+                  setShowConfirmation(false);
+                }}>
+                  <SelectTrigger id="transit-product"><SelectValue placeholder={language === 'english' ? 'Choose product...' : 'பொருளைத் தேர்ந்தெடுக்கவும்...'} /></SelectTrigger>
+                  <SelectContent>
+                    {items.map((item: any) => <SelectItem key={item.id} value={item.id}>{getDisplayName(item)} ({item.code})</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
                 <Label htmlFor="outward_entry_id">
                   {language === 'english' ? 'Outward Entry' : 'வெளியீட்டு பதிவு'} *
                 </Label>
                 <Select
+                  disabled={!selectedProductId}
                   value={formData.outward_entry_id}
                   onValueChange={(value) => {
-                    const entry = outwardEntries.find((e: any) => e.id === value) as any;
+                    const entry = filteredOutwardEntries.find((e: any) => e.id === value) as any;
                     setSelectedEntry(entry);
                     
                     const defaultDate = entry?.load_weight_updated_at 
@@ -308,6 +333,8 @@ const MobileSalesForm: React.FC = () => {
                       outward_entry_id: value,
                       customer_id: entry?.customer_id || '',
                       item_id: entry?.item_id || '',
+                      rate: '',
+                      total_amount: '',
                       quantity: '', // Will be auto-calculated
                       bill_serial_no: '', // Reset to trigger auto-generation
                       sale_date: defaultDate, // Set to load weight date
@@ -319,20 +346,23 @@ const MobileSalesForm: React.FC = () => {
                     <SelectValue placeholder={language === 'english' ? 'Select outward entry' : 'வெளியீட்டு பதிவை தேர்ந்தெடுக்கவும்'} />
                   </SelectTrigger>
                   <SelectContent>
-                    {outwardEntries
-                      .filter((entry: any) => entry.is_completed && !salesOutwardEntryIds.has(entry.id) && isActiveParty(customers.find((c: any) => c.id === entry.customer_id) as any))
+                    {filteredOutwardEntries
                       .map((entry: any) => {
                         const customer = customers.find((c: any) => c.id === entry.customer_id) as any;
                         const item = items.find((i: any) => i.id === entry.item_id) as any;
                         return (
                           <SelectItem key={entry.id} value={entry.id}>
-                            #{entry.serial_no} - {customer?.name_english} - {item?.name_english}
+                            #{entry.serial_no} - {customer?.nickname?.trim() || (customer ? getDisplayName(customer) : '')} - {item ? getDisplayName(item) : ''}
                           </SelectItem>
                         );
                       })}
                   </SelectContent>
                 </Select>
               </div>
+
+              {selectedProductId && filteredOutwardEntries.length === 0 && (
+                <p className="text-sm text-muted-foreground">{language === 'english' ? 'No completed, unsold outward entries for this product.' : 'இந்தப் பொருளுக்கு முடிக்கப்பட்ட, விற்கப்படாத வெளிச்செல்லும் பதிவுகள் இல்லை.'}</p>
+              )}
 
               {selectedEntry && (
                 <div className="bg-muted p-3 rounded space-y-2">

@@ -67,31 +67,31 @@ export function SaleConfirmationDialog({ open, onOpenChange, onConfirm, loading,
 
   return (
     <AlertDialog open={open} onOpenChange={value => { if (!loading && !confirming.current) onOpenChange(value); }}>
-      <AlertDialogContent className="max-h-[90dvh] overflow-y-auto w-[calc(100%-2rem)] rounded-lg">
+      <AlertDialogContent className="max-h-[90dvh] overflow-y-auto w-[calc(100%-2rem)] max-w-2xl rounded-lg">
         <AlertDialogHeader>
-          <AlertDialogTitle>{en ? 'Confirm Sale' : 'விற்பனையை உறுதிப்படுத்தவும்'}</AlertDialogTitle>
-          <AlertDialogDescription>{en ? 'Check these details before generating the bill.' : 'பில்லை உருவாக்கும் முன் இந்த விவரங்களை சரிபார்க்கவும்.'}</AlertDialogDescription>
+          <AlertDialogTitle className="text-2xl leading-snug">{en ? 'Confirm Sale' : 'விற்பனையை உறுதிப்படுத்தவும்'}</AlertDialogTitle>
+          <AlertDialogDescription className="text-lg leading-relaxed">{en ? 'Check these details before generating the bill.' : 'பில்லை உருவாக்கும் முன் இந்த விவரங்களை சரிபார்க்கவும்.'}</AlertDialogDescription>
         </AlertDialogHeader>
         <div className="space-y-2">
-          {speechSupported ? <div className="flex gap-2">
-            <Button type="button" variant="outline" disabled={loading} onClick={speakAnnouncement}>{en ? 'Replay Announcement' : 'மீண்டும் கேட்கவும்'}</Button>
-            {speaking && <Button type="button" variant="outline" onClick={stopAnnouncement}>{en ? 'Stop Voice' : 'குரலை நிறுத்து'}</Button>}
-          </div> : <p className="text-sm text-muted-foreground">{en ? 'Voice announcements are unavailable on this device. Please review the details below.' : 'இந்த சாதனத்தில் குரல் அறிவிப்பு கிடைக்கவில்லை. கீழே உள்ள விவரங்களை சரிபார்க்கவும்.'}</p>}
-          {voiceError && <p role="status" className="text-sm text-muted-foreground">{en ? 'Could not play the announcement. Tap Replay Announcement to try again, or review the details below.' : 'குரல் அறிவிப்பை இயக்க முடியவில்லை. மீண்டும் கேட்கவும் அல்லது கீழே உள்ள விவரங்களை சரிபார்க்கவும்.'}</p>}
+          {speechSupported ? <div className="flex flex-wrap gap-2">
+            <Button className="h-auto min-h-12 whitespace-normal px-4 py-3 text-lg leading-snug" type="button" variant="outline" disabled={loading} onClick={speakAnnouncement}>{en ? 'Replay Announcement' : 'மீண்டும் கேட்கவும்'}</Button>
+            {speaking && <Button className="h-auto min-h-12 whitespace-normal px-4 py-3 text-lg leading-snug" type="button" variant="outline" onClick={stopAnnouncement}>{en ? 'Stop Voice' : 'குரலை நிறுத்து'}</Button>}
+          </div> : <p className="text-base leading-relaxed text-muted-foreground">{en ? 'Voice announcements are unavailable on this device. Please review the details below.' : 'இந்த சாதனத்தில் குரல் அறிவிப்பு கிடைக்கவில்லை. கீழே உள்ள விவரங்களை சரிபார்க்கவும்.'}</p>}
+          {voiceError && <p role="status" className="text-base leading-relaxed text-muted-foreground">{en ? 'Could not play the announcement. Tap Replay Announcement to try again, or review the details below.' : 'குரல் அறிவிப்பை இயக்க முடியவில்லை. மீண்டும் கேட்கவும் அல்லது கீழே உள்ள விவரங்களை சரிபார்க்கவும்.'}</p>}
         </div>
-        <div className="space-y-4 text-sm break-words">
+        <div className="space-y-5 text-xl leading-relaxed break-words">
           <div><p className="font-semibold">{en ? 'Bill To' : 'பில் பெறுபவர்'}</p><p>{name || '—'}</p><p className="whitespace-pre-line">{address}</p></div>
           <div><p className="font-semibold">{en ? 'Ship To' : 'அனுப்பும் முகவரி'}</p><p>{shipTo?.name || name || '—'}{shipTo?.label ? ` (${shipTo.label})` : ''}</p><p className="whitespace-pre-line">{shipAddress}</p>{!shipTo && <p className="text-muted-foreground">{en ? 'Same as Bill To' : 'பில் முகவரியே'}</p>}</div>
           <div><p className="font-semibold">{en ? 'Lorry Number' : 'லாரி எண்'}</p><p>{lorryNo || '—'}</p></div>
-          {lines.map((line, index) => <div key={index} className="rounded border p-3 space-y-1">
+          {lines.map((line, index) => <div key={index} className="rounded border p-4 space-y-2">
             <p className="font-semibold">{line.name}</p>
             <p>{en ? 'Calculated Quantity' : 'கணக்கிடப்பட்ட அளவு'}: {line.quantity.toLocaleString('en-IN', { maximumFractionDigits: 6 })} {line.unit}</p>
             <p>{en ? 'Rate per Unit' : 'யூனிட் விலை'}: ₹{line.rate.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}</p>
           </div>)}
         </div>
-        <AlertDialogFooter className="gap-2">
-          <Button type="button" variant="outline" disabled={loading} onClick={() => onOpenChange(false)}>{en ? 'Back to Edit' : 'திருத்து'}</Button>
-          <Button type="button" disabled={loading} onClick={async () => {
+        <AlertDialogFooter className="gap-2 sm:flex-wrap">
+          <Button className="h-auto min-h-12 whitespace-normal px-4 py-3 text-lg leading-snug" type="button" variant="outline" disabled={loading} onClick={() => onOpenChange(false)}>{en ? 'Back to Edit' : 'திருத்து'}</Button>
+          <Button className="h-auto min-h-12 whitespace-normal px-4 py-3 text-lg leading-snug" type="button" disabled={loading} onClick={async () => {
             if (confirming.current) return;
             stopAnnouncement();
             confirming.current = true;

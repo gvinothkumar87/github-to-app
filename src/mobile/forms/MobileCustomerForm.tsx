@@ -23,6 +23,7 @@ const MobileCustomerForm: React.FC<MobileCustomerFormProps> = ({ customerId }) =
   const { create, update, findById, isServicesReady } = useEnhancedOfflineData('offline_customers', [], { autoSync: true });
 
   const [formData, setFormData] = useState({
+    nickname: '',
     name_english: '',
     name_tamil: '',
     code: '',
@@ -126,6 +127,11 @@ const MobileCustomerForm: React.FC<MobileCustomerFormProps> = ({ customerId }) =
                 />
               </div>
               
+              <div>
+                <Label htmlFor="nickname">{language === 'english' ? 'Nickname' : 'சுருக்கப் பெயர்'}</Label>
+                <Input id="nickname" value={formData.nickname}
+                  onChange={(e) => setFormData({ ...formData, nickname: e.target.value })} />
+              </div>
               <div>
                 <Label htmlFor="name_tamil">
                   {language === 'english' ? 'Name (Tamil)' : 'பெயர் (தமிழ்)'}

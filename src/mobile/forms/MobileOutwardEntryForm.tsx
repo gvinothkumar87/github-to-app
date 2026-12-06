@@ -13,7 +13,6 @@ import { useEnhancedOfflineData } from '../hooks/useEnhancedOfflineData';
 import { Camera, Upload, X } from 'lucide-react';
 import { Camera as CapCamera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { supabase } from '@/integrations/supabase/client';
-import { useEnhancedOfflineData } from '../hooks/useEnhancedOfflineData';
 import { CompanySetting } from '@/types/company';
 
 const MobileOutwardEntryForm: React.FC = () => {
@@ -279,7 +278,7 @@ const MobileOutwardEntryForm: React.FC = () => {
                   <SelectContent>
                     {customers.filter(isActiveParty).map((customer: any) => (
                       <SelectItem key={customer.id} value={customer.id}>
-                        {customer.name_english} ({customer.code})
+                        {customer.nickname?.trim() || getDisplayName(customer)} ({customer.code})
                       </SelectItem>
                     ))}
                   </SelectContent>

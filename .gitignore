@@ -31,3 +31,7 @@ win-unpacked/
 *.rar
 *.zip
 node_modules/
+
+# Local PowerSync configuration and verification output
+.env.local
+/tmp/powersync-*

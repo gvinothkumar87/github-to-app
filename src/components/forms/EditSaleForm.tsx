@@ -1,3 +1,4 @@
+import { calculateMamul, checkMamulReceipt } from '@/services/mamulReceipt';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -235,6 +236,15 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("User not authenticated");
 
+      if (outwardEntry && (
+        Number(loadWeight || 0) !== Number(outwardEntry.load_weight ?? 0) ||
+        Number(emptyWeight || 0) !== Number(outwardEntry.empty_weight ?? 0)
+      )) {
+        const { data: item, error } = await supabase.from('items').select('*').eq('id', outwardEntry.item_id).single();
+        if (error) throw error;
+        await checkMamulReceipt(outwardEntry.id, calculateMamul(item.mamul, loadWeight ? Number(loadWeight) - Number(emptyWeight) : 0));
+      }
+
       // Exclude every row of this invoice, including grouped products.
       const editedIds = new Set(lineItems.map(line => line.sale_id));
       const existingBills: { bill_serial_no: string; sale_date: string }[] = [];
@@ -428,7 +438,7 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
           </Button>
           <p className="text-sm text-muted-foreground">Regular bill numbers must follow date order within their series and financial year. Special serials (D001, D002, …) are exempt from date order.</p>
 
-          <ShipToAddressSelect customerId={selectedCustomerId} customer={currentCustomer} value={shipToAddressId} onChange={id => setShipToAddressId(id)} />
+          <ShipToAddressSelect autoSelectDefault={false} customerId={selectedCustomerId} customer={currentCustomer} value={shipToAddressId} onChange={id => setShipToAddressId(id)} />
           {/* Products Section */}
           <div className="space-y-3 border-t pt-4">
             <Label className="text-base font-semibold">

@@ -1,3 +1,4 @@
+import { getLiveReadClient, useLiveRevision, hasLocalReads } from '@/integrations/powersync/runtime';
 import { useState, useEffect } from 'react';
 import { databaseService } from '../services/database.service';
 import { networkService } from '../services/network.service';
@@ -18,6 +19,8 @@ export function useEnhancedOfflineData<T>(
   options: OfflineDataOptions = {}
 ) {
   const { isReady } = useMobileServices();
+  const liveTable = table.startsWith('offline_') ? table.substring(8) : table;
+  const liveRevision = useLiveRevision([liveTable]);
   const [data, setData] = useState<T[]>(options.fallbackData || []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,12 +36,12 @@ export function useEnhancedOfflineData<T>(
 
   const loadData = async () => {
     // In online-only mode we always fetch from Supabase
-    if (ONLINE_ONLY) {
+    if (ONLINE_ONLY || hasLocalReads(liveTable)) {
       try {
         setLoading(true);
         setError(null);
         const normalizedTable = normalizeTableName(table);
-        const result = await supabase
+        const result = await getLiveReadClient(liveTable)
           .from(normalizedTable as any)
           .select('*')
           .order('created_at', { ascending: false });
@@ -326,7 +329,7 @@ export function useEnhancedOfflineData<T>(
     if (isReady) {
       loadData();
     }
-  }, [isReady, ...dependencies]);
+  }, [isReady, liveRevision, ...dependencies]);
 
   // Data validation and type conversion helper
   function validateAndConvertData(data: any): any {

@@ -49,16 +49,20 @@ const EntryImage = ({ label, url }: { label: string; url: string | null }) => {
       {imageSrc ? (
         <img src={imageSrc} alt={label} className="h-40 w-full max-w-72 object-cover rounded border bg-background" />
       ) : (
-        <iframe
-          title={label}
-          src={`https://drive.google.com/file/d/${fileId}/preview`}
-          className="h-40 w-full max-w-72 rounded border bg-background"
-          allow="autoplay"
-        />
+        <a
+          href={viewUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex h-40 w-full max-w-72 items-center justify-center rounded border bg-background p-4 text-sm text-primary underline"
+        >
+          {label} ↗
+        </a>
       )}
-      <button type="button" className="text-xs text-primary underline" onClick={() => window.open(viewUrl, '_blank')}>
-        {label}
-      </button>
+      {imageSrc && (
+        <a href={viewUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary underline">
+          {label} ↗
+        </a>
+      )}
     </div>
   );
 };

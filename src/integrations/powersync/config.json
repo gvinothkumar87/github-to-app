@@ -1,0 +1,136 @@
+{
+  "app": "github-to-app123",
+  "manifestTable": "sales_sync_manifest",
+  "streams": [
+    "sales_manifest_v1",
+    "sales_reads_v1"
+  ],
+  "relations": {
+    "customers": {},
+    "items": {},
+    "outward_entries": {
+      "customers": {
+        "table": "customers",
+        "local": "customer_id",
+        "foreign": "id"
+      },
+      "items": {
+        "table": "items",
+        "local": "item_id",
+        "foreign": "id"
+      }
+    },
+    "sales": {
+      "customers": {
+        "table": "customers",
+        "local": "customer_id",
+        "foreign": "id"
+      },
+      "items": {
+        "table": "items",
+        "local": "item_id",
+        "foreign": "id"
+      },
+      "outward_entries": {
+        "table": "outward_entries",
+        "local": "outward_entry_id",
+        "foreign": "id"
+      },
+      "customer_ship_addresses": {
+        "table": "customer_ship_addresses",
+        "local": "ship_to_address_id",
+        "foreign": "id"
+      }
+    },
+    "debit_notes": {
+      "customers": {
+        "table": "customers",
+        "local": "customer_id",
+        "foreign": "id"
+      },
+      "items": {
+        "table": "items",
+        "local": "item_id",
+        "foreign": "id"
+      }
+    },
+    "credit_notes": {
+      "customers": {
+        "table": "customers",
+        "local": "customer_id",
+        "foreign": "id"
+      },
+      "items": {
+        "table": "items",
+        "local": "item_id",
+        "foreign": "id"
+      }
+    },
+    "customer_ship_addresses": {
+      "customers": {
+        "table": "customers",
+        "local": "customer_id",
+        "foreign": "id"
+      }
+    },
+    "suppliers": {},
+    "inward_entries": {
+      "items": {
+        "table": "items",
+        "local": "item_id",
+        "foreign": "id"
+      },
+      "suppliers": {
+        "table": "suppliers",
+        "local": "supplier_id",
+        "foreign": "id"
+      }
+    },
+    "purchases": {
+      "inward_entries": {
+        "table": "inward_entries",
+        "local": "inward_entry_id",
+        "foreign": "id"
+      },
+      "items": {
+        "table": "items",
+        "local": "item_id",
+        "foreign": "id"
+      },
+      "suppliers": {
+        "table": "suppliers",
+        "local": "supplier_id",
+        "foreign": "id"
+      }
+    },
+    "receipts": {
+      "customers": {
+        "table": "customers",
+        "local": "customer_id",
+        "foreign": "id"
+      }
+    },
+    "stock_ledger": {
+      "items": {
+        "table": "items",
+        "local": "item_id",
+        "foreign": "id"
+      }
+    },
+    "customer_ledger": {
+      "customers": {
+        "table": "customers",
+        "local": "customer_id",
+        "foreign": "id"
+      }
+    },
+    "supplier_ledger": {
+      "suppliers": {
+        "table": "suppliers",
+        "local": "supplier_id",
+        "foreign": "id"
+      }
+    },
+    "company_settings": {}
+  }
+}

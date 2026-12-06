@@ -39,6 +39,7 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ customer, onSuccess,
   const [deletedShipAddressIds, setDeletedShipAddressIds] = useState<string[]>([]);
 
   const [formData, setFormData] = useState({
+    nickname: customer?.nickname || '',
     name_english: customer?.name_english || '',
     name_tamil: customer?.name_tamil || '',
     code: customer?.code || '',
@@ -274,6 +275,11 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ customer, onSuccess,
               />
             </div>
             
+            <div>
+              <Label htmlFor="nickname">{language === 'english' ? 'Nickname' : 'சுருக்கப் பெயர்'}</Label>
+              <Input id="nickname" value={formData.nickname}
+                onChange={(e) => setFormData({ ...formData, nickname: e.target.value })} />
+            </div>
             <div>
               <Label htmlFor="name_tamil">
                 {language === 'english' ? 'Name (Tamil)' : 'பெயர் (தமிழ்)'}

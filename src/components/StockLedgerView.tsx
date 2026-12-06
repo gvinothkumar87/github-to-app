@@ -1,3 +1,4 @@
+import { getLiveReadClient, useLiveRevision } from '@/integrations/powersync/runtime';
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -10,6 +11,7 @@ import { format } from "date-fns";
 import { useLocations } from "@/hooks/useLocations";
 
 export function StockLedgerView() {
+  const liveRevision = useLiveRevision(['items', 'stock_ledger']);
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<any[]>([]);
   const [selectedItem, setSelectedItem] = useState("");
@@ -22,7 +24,7 @@ export function StockLedgerView() {
 
   useEffect(() => {
     fetchItems();
-  }, []);
+  }, [liveRevision]);
 
   useEffect(() => {
     if (locations.length > 0 && !selectedMill) {
@@ -34,10 +36,10 @@ export function StockLedgerView() {
     if (selectedItem) {
       fetchStockLedger();
     }
-  }, [selectedItem, selectedMill]);
+  }, [selectedItem, selectedMill, liveRevision]);
 
   const fetchItems = async () => {
-    const { data } = await supabase
+    const { data } = await getLiveReadClient()
       .from("items")
       .select("*")
       .eq("is_active", true)
@@ -51,7 +53,7 @@ export function StockLedgerView() {
     setLoading(true);
     
     // Get item opening stock
-    const { data: itemData } = await supabase
+    const { data: itemData } = await getLiveReadClient()
       .from("items")
       .select("opening_stock")
       .eq("id", selectedItem)
@@ -60,7 +62,7 @@ export function StockLedgerView() {
     setOpeningStock(itemData?.opening_stock || 0);
     
     // Get stock ledger entries for selected mill
-    const { data } = await supabase
+    const { data } = await getLiveReadClient()
       .from("stock_ledger")
       .select("*")
       .eq("item_id", selectedItem)

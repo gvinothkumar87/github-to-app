@@ -1,5 +1,6 @@
 export interface Customer {
   id: string;
+  nickname?: string | null;
   name_english: string;
   name_tamil?: string;
   code: string;
@@ -45,6 +46,8 @@ export interface Item {
   unit_weight: number;
   hsn_no?: string;
   gst_percentage: number;
+  kooli?: number | null;
+  mamul?: number;
   opening_stock?: number;
   description_english?: string;
   description_tamil?: string;
@@ -177,6 +180,7 @@ export interface CreditNote {
 
 export interface Supplier {
   id: string;
+  nickname?: string | null;
   name_english: string;
   name_tamil?: string;
   code: string;

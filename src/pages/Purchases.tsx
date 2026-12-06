@@ -1,3 +1,4 @@
+import { getLiveReadClient, useLiveRevision } from '@/integrations/powersync/runtime';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { InwardEntryForm } from '@/components/forms/InwardEntryForm';
@@ -130,6 +131,7 @@ export default function Purchases() {
   // Edit / Print states
   const [editingPurchase, setEditingPurchase] = useState<Purchase | null>(null);
   const [editingInwardEntry, setEditingInwardEntry] = useState<InwardEntry | null>(null);
+  const liveRevision = useLiveRevision(['purchases', 'inward_entries', 'suppliers', 'items']);
   const [printingPurchase, setPrintingPurchase] = useState<Purchase | null>(null);
   const [currentSupplier, setCurrentSupplier] = useState<Supplier | null>(null);
   const [currentItem, setCurrentItem] = useState<Item | null>(null);
@@ -143,7 +145,7 @@ export default function Purchases() {
     } else if (activeTab === 'purchase-list') {
       fetchPurchases();
     }
-  }, [activeTab]);
+  }, [activeTab, liveRevision]);
 
   const fetchInwardEntries = async () => {
     setLoading(true);
@@ -151,7 +153,7 @@ export default function Purchases() {
     tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
     const tenDaysAgoFormatted = tenDaysAgo.toISOString().split('T')[0];
 
-    const { data, error } = await supabase
+    const { data, error } = await getLiveReadClient()
       .from('inward_entries')
       .select(`
         *,
@@ -176,7 +178,7 @@ export default function Purchases() {
 
   const fetchPendingEntries = async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    const { data, error } = await getLiveReadClient()
       .from('inward_entries')
       .select(`
         *,
@@ -201,7 +203,7 @@ export default function Purchases() {
 
   const fetchPurchases = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data } = await getLiveReadClient()
       .from('purchases')
       .select(`
         *,

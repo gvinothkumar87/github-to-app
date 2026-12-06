@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { COMPANY_SETTINGS_PUBLIC_COLUMNS } from '@/types/company';
 import { useState, useEffect } from 'react';
 import { IrnInputDialog } from '@/components/IrnInputDialog';
-import { einvoiceService } from '@/services/einvoiceService';
+import { buildEInvoiceShipDetails, einvoiceService } from '@/services/einvoiceService';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -742,6 +742,7 @@ export const InvoiceGenerator = ({ sale, outwardEntry, customer, shipToAddress, 
         ContactPerson: customer.contact_person || "",
         Code: customer.code || ""
       },
+      ShipDtls: buildEInvoiceShipDetails(customer, currentShipToAddress),
       ValDtls: {
         AssVal: roundedBaseAmount,
         IgstVal: 0,

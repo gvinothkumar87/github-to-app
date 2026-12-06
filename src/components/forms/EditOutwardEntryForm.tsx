@@ -1,3 +1,5 @@
+import { getPartyDisplayName } from '@/utils/partyDisplayName';
+import { calculateMamul, checkMamulReceipt } from '@/services/mamulReceipt';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -83,6 +85,11 @@ export const EditOutwardEntryForm = ({ outwardEntry, customer, item, onSuccess, 
       const newLoadWeight = loadWeight ? parseFloat(loadWeight) : null;
       const newNetWeight = newLoadWeight && newEmptyWeight ? newLoadWeight - newEmptyWeight : null;
 
+      if (newLoadWeight !== outwardEntry.load_weight || newEmptyWeight !== outwardEntry.empty_weight || selectedItemId !== outwardEntry.item_id) {
+        const selectedItem = itemsList.find(row => row.id === selectedItemId) ?? item;
+        await checkMamulReceipt(outwardEntry.id, calculateMamul(selectedItem.mamul, newNetWeight ?? 0));
+      }
+
       // Update outward entry record
       const { error: outwardError } = await supabase
         .from('outward_entries')
@@ -145,7 +152,7 @@ export const EditOutwardEntryForm = ({ outwardEntry, customer, item, onSuccess, 
 
         if (fullSale) {
           const qty = fullSale.quantity;
-          const rate = parseFloat(fullSale.rate);
+          const rate = Number(fullSale.rate);
           const baseAmount = qty * rate;
           const gstAmount = baseAmount * (gstPercent / 100);
           const totalAmount = baseAmount + gstAmount;
@@ -225,13 +232,13 @@ export const EditOutwardEntryForm = ({ outwardEntry, customer, item, onSuccess, 
                 <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                   <SelectTrigger id="customerSelect" className="w-full bg-background mt-1">
                     <SelectValue placeholder={language === 'english' ? 'Select customer' : 'வாடிக்கையாளரை தேர்ந்தெடுக்கவும்'}>
-                      {currentCustomer ? `${getDisplayName(currentCustomer)} (${currentCustomer.code})` : undefined}
+                      {currentCustomer ? `${getPartyDisplayName(currentCustomer, getDisplayName)} (${currentCustomer.code})` : undefined}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="max-h-72">
                     {selectableCustomers.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
-                        {getDisplayName(c)} ({c.code})
+                        {getPartyDisplayName(c, getDisplayName)} ({c.code})
                       </SelectItem>
                     ))}
                   </SelectContent>

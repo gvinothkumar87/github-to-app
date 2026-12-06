@@ -985,6 +985,7 @@ export type Database = {
           gstin: string | null
           id: string
           is_active: boolean
+          nickname: string | null
           name_english: string
           name_tamil: string | null
           opening_balance: number | null
@@ -1004,6 +1005,7 @@ export type Database = {
           gstin?: string | null
           id?: string
           is_active?: boolean
+          nickname?: string | null
           name_english: string
           name_tamil?: string | null
           opening_balance?: number | null
@@ -1023,6 +1025,7 @@ export type Database = {
           gstin?: string | null
           id?: string
           is_active?: boolean
+          nickname?: string | null
           name_english?: string
           name_tamil?: string | null
           opening_balance?: number | null
@@ -2197,6 +2200,7 @@ export type Database = {
           id: string
           is_active: boolean
           kooli: number | null
+          mamul: number
           kooli_mill_mattaparai: number | null
           kooli_mill_pulivanthi: number | null
           kooli_out_mattaparai: number | null
@@ -2219,6 +2223,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           kooli?: number | null
+          mamul?: number
           kooli_mill_mattaparai?: number | null
           kooli_mill_pulivanthi?: number | null
           kooli_out_mattaparai?: number | null
@@ -2241,6 +2246,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           kooli?: number | null
+          mamul?: number
           kooli_mill_mattaparai?: number | null
           kooli_mill_pulivanthi?: number | null
           kooli_out_mattaparai?: number | null
@@ -4960,6 +4966,7 @@ export type Database = {
           gstin: string | null
           id: string
           is_active: boolean
+          nickname: string | null
           name_english: string
           name_tamil: string | null
           opening_balance: number | null
@@ -4979,6 +4986,7 @@ export type Database = {
           gstin?: string | null
           id?: string
           is_active?: boolean
+          nickname?: string | null
           name_english: string
           name_tamil?: string | null
           opening_balance?: number | null
@@ -4998,6 +5006,7 @@ export type Database = {
           gstin?: string | null
           id?: string
           is_active?: boolean
+          nickname?: string | null
           name_english?: string
           name_tamil?: string | null
           opening_balance?: number | null

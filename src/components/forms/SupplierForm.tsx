@@ -14,6 +14,7 @@ interface SupplierFormProps {
 }
 
 const getEmptySupplierFormData = (code = "") => ({
+  nickname: "",
   name_english: "",
   name_tamil: "",
   code,
@@ -30,6 +31,7 @@ const getEmptySupplierFormData = (code = "") => ({
 });
 
 const getSupplierFormData = (supplier?: Supplier) => ({
+  nickname: supplier?.nickname || "",
   name_english: supplier?.name_english || "",
   name_tamil: supplier?.name_tamil || "",
   code: supplier?.code || "",
@@ -147,6 +149,11 @@ export function SupplierForm({ supplier, onSuccess, onCancel }: SupplierFormProp
             onChange={(e) => setFormData({ ...formData, name_english: e.target.value })}
             required
           />
+        </div>
+        <div>
+          <Label htmlFor="nickname">Nickname</Label>
+          <Input id="nickname" value={formData.nickname}
+            onChange={(e) => setFormData({ ...formData, nickname: e.target.value })} />
         </div>
         <div>
           <Label htmlFor="name_tamil">Supplier Name (Tamil)</Label>

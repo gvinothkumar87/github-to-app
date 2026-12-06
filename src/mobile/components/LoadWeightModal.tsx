@@ -1,3 +1,4 @@
+import { prepareMamulReceipt, postMamulReceipt, type MamulReceipt } from '@/services/mamulReceipt';
 import React, { useState, useRef, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,7 @@ interface LoadWeightModalProps {
   outwardEntry: {
     id: string;
     serial_no: number;
+    item_id: string;
     empty_weight: number;
     load_weight?: number;
     net_weight?: number;
@@ -35,6 +37,7 @@ const LoadWeightModal: React.FC<LoadWeightModalProps> = ({
 }) => {
   const [loadWeight, setLoadWeight] = useState(outwardEntry.load_weight?.toString() || '');
   const [remarks, setRemarks] = useState('');
+  const [pendingMamul, setPendingMamul] = useState<MamulReceipt | null>(null);
   const [loading, setLoading] = useState(false);
   const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
   const [uploading, setUploading] = useState(false);
@@ -160,7 +163,23 @@ const LoadWeightModal: React.FC<LoadWeightModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!loadWeight || parseFloat(loadWeight) <= 0) {
+    if (loading) return;
+    if (pendingMamul) {
+      setLoading(true);
+      try {
+        await postMamulReceipt(pendingMamul);
+        setPendingMamul(null);
+        toast({ title: 'Mamul receipt recorded' });
+        onSuccess();
+        onClose();
+      } catch (error) {
+        toast({ variant: 'destructive', title: 'Load saved. Mamul receipt needs attention.', description: (error as Error).message });
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+    if (!loadWeight || !Number.isFinite(Number(loadWeight)) || Number(loadWeight) <= 0) {
       toast({
         variant: "destructive",
         title: "Error",
@@ -189,6 +208,8 @@ const LoadWeightModal: React.FC<LoadWeightModalProps> = ({
 
     setLoading(true);
     try {
+      const netWeight = Number(loadWeight) - outwardEntry.empty_weight;
+      const receipt = await prepareMamulReceipt(outwardEntry.id, outwardEntry.item_id, netWeight);
       setUploading(true);
       toast({
         title: "Uploading",
@@ -199,17 +220,25 @@ const LoadWeightModal: React.FC<LoadWeightModalProps> = ({
       setUploadedPhotoUrl(photoUrl);
       setUploading(false);
 
-      const netWeight = parseFloat(loadWeight) - outwardEntry.empty_weight;
-
       await updateOutwardEntry(outwardEntry.id, {
         load_weight: parseFloat(loadWeight),
         net_weight: netWeight,
         load_weight_updated_at: new Date().toISOString(),
-        load_weight_updated_by: user?.id,
+        load_weight_updated_by: receipt?.userId ?? user?.id,
         remarks: remarks || null,
         is_completed: true,
         load_weight_photo_url: photoUrl
       });
+
+      if (receipt) {
+        try {
+          await postMamulReceipt(receipt);
+        } catch (error) {
+          setPendingMamul(receipt);
+          toast({ variant: 'destructive', title: 'Load saved. Mamul receipt needs attention.', description: (error as Error).message });
+          return;
+        }
+      }
 
       toast({
         title: "Success",
@@ -234,13 +263,13 @@ const LoadWeightModal: React.FC<LoadWeightModalProps> = ({
   const netWeight = loadWeight ? parseFloat(loadWeight) - outwardEntry.empty_weight : 0;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={() => { if (!loading && !pendingMamul) onClose(); }}>
       <DialogContent className="max-w-md w-[95vw] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Update Load Weight</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate={Boolean(pendingMamul)} className="space-y-4">
           <div className="space-y-2">
             <div className="text-sm text-muted-foreground">
               <p>Serial No: <span className="font-medium">{outwardEntry.serial_no}</span></p>
@@ -368,12 +397,12 @@ const LoadWeightModal: React.FC<LoadWeightModalProps> = ({
           </div>
 
           <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={loading || Boolean(pendingMamul)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={loading || uploading || !loadWeight || !photoDataUrl}>
+            <Button type="submit" disabled={loading || uploading || (!pendingMamul && (!loadWeight || !photoDataUrl))}>
               {(loading || uploading) && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {uploading ? 'Uploading...' : 'Update Weight'}
+              {uploading ? 'Uploading...' : pendingMamul ? 'Retry Mamul Receipt' : 'Update Weight'}
             </Button>
           </DialogFooter>
         </form>

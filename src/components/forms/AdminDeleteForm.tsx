@@ -162,8 +162,8 @@ export const AdminDeleteForm: React.FC<AdminDeleteFormProps> = ({ onSuccess, onC
       toast({
         title: language === 'english' ? 'Success' : 'வெற்றி',
         description: language === 'english' 
-          ? `Entry ${entry.serial_no} and all related records (including credit/debit notes) deleted successfully`
-          : `என்ட்ரி ${entry.serial_no} மற்றும் அனைத்து தொடர்புடைய பதிவுகளும் (கிரெடிட்/டெபிட் நோட்கள் உட்பட) வெற்றிகரமாக நீக்கப்பட்டன`,
+          ? `Entry ${entry.serial_no} and all related records (including Mamul receipts and credit/debit notes) deleted successfully`
+          : `என்ட்ரி ${entry.serial_no} மற்றும் அனைத்து தொடர்புடைய பதிவுகளும் (மாமூல் ரசீதுகள் மற்றும் கிரெடிட்/டெபிட் நோட்கள் உட்பட) வெற்றிகரமாக நீக்கப்பட்டன`,
       });
 
       fetchEntries();
@@ -376,8 +376,8 @@ export const AdminDeleteForm: React.FC<AdminDeleteFormProps> = ({ onSuccess, onC
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                           {language === 'english' 
-                            ? `Are you sure you want to delete entry #${entry.serial_no}? This will also delete all related sales, ledger entries, credit notes, and debit notes.`
-                            : `என்ட்ரி #${entry.serial_no} ஐ நீக்க நீங்கள் உறுதியாக இருக்கிறீர்களா? இது அனைத்து தொடர்புடைய விற்பனை, லெட்ஜர் பதிவுகள், கிரெடிட் நோட்கள் மற்றும் டெபிட் நோட்களையும் நீக்கும்.`}
+                            ? `Are you sure you want to delete entry #${entry.serial_no}? This will also delete the linked Mamul receipt and all related sales, ledger entries, credit notes, and debit notes.`
+                            : `என்ட்ரி #${entry.serial_no} ஐ நீக்க நீங்கள் உறுதியாக இருக்கிறீர்களா? இது இணைக்கப்பட்ட மாமூல் ரசீது மற்றும் அனைத்து தொடர்புடைய விற்பனை, லெட்ஜர் பதிவுகள், கிரெடிட் நோட்கள் மற்றும் டெபிட் நோட்களையும் நீக்கும்.`}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
@@ -521,6 +521,7 @@ export const AdminDeleteForm: React.FC<AdminDeleteFormProps> = ({ onSuccess, onC
                                          <li>• {language === 'english' ? 'Related debit notes' : 'தொடர்புடைய டெபிட் நோட்கள்'}</li>
                                        </>
                                      )}
+                                     <li>• {language === 'english' ? 'Linked Mamul ledger receipt (if posted)' : 'இணைக்கப்பட்ட மாமூல் லெட்ஜர் ரசீது (பதிவிடப்பட்டிருந்தால்)'}</li>
                                      <li>• {language === 'english' ? 'All entry data permanently' : 'அனைத்து என்ட்ரி தரவும் நிரந்தரமாக'}</li>
                                    </ul>
                                 </div>

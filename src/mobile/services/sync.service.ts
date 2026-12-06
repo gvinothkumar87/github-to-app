@@ -139,6 +139,7 @@ export class SyncService {
       case 'CREATE':
         const { error: insertError } = await table.insert({
           id: data.id,
+          nickname: data.nickname,
           name_english: data.name_english,
           name_tamil: data.name_tamil,
           code: data.code,
@@ -159,7 +160,8 @@ export class SyncService {
       case 'UPDATE':
         const { error: updateError } = await table
           .update({
-            name_english: data.name_english,
+            nickname: data.nickname,
+          name_english: data.name_english,
             name_tamil: data.name_tamil,
             code: data.code,
             contact_person: data.contact_person,
@@ -196,6 +198,7 @@ export class SyncService {
           code: data.code,
           unit: data.unit,
           unit_weight: data.unit_weight,
+          mamul: data.mamul,
           hsn_no: data.hsn_no,
           gst_percentage: data.gst_percentage,
           description_english: data.description_english,
@@ -213,6 +216,7 @@ export class SyncService {
             code: data.code,
             unit: data.unit,
             unit_weight: data.unit_weight,
+            mamul: data.mamul,
             hsn_no: data.hsn_no,
             gst_percentage: data.gst_percentage,
             description_english: data.description_english,

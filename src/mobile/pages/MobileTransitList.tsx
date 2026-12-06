@@ -1,3 +1,5 @@
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { getPartyDisplayName } from '@/utils/partyDisplayName';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -22,11 +24,12 @@ const MobileTransitList: React.FC = () => {
   const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true });
   const { data: items } = useEnhancedOfflineData('offline_items', [], { autoSync: true });
   
+  const [customerFilter, setCustomerFilter] = useState('all');
   const [activeTab, setActiveTab] = useState<'pending' | 'completed'>('pending');
 
   const getCustomerName = (customerId: string) => {
     const customer = customers.find((c: any) => c.id === customerId) as any;
-    return customer ? getDisplayName(customer) : 'Unknown Customer';
+    return customer ? getPartyDisplayName(customer, getDisplayName) : 'Unknown Customer';
   };
 
   const getItemName = (itemId: string) => {
@@ -75,13 +78,14 @@ const MobileTransitList: React.FC = () => {
   // Filter entries based on active tab
   const filteredEntries = useMemo(() => {
     return outwardEntries.filter((entry: any) => {
+      if (customerFilter !== 'all' && entry.customer_id !== customerFilter) return false;
       if (activeTab === 'completed') {
         return entry.is_completed;
       } else {
         return !entry.is_completed;
       }
     });
-  }, [outwardEntries, activeTab]);
+  }, [outwardEntries, activeTab, customerFilter]);
 
   // Count entries for badges
   const entryCounts = useMemo(() => {
@@ -128,6 +132,17 @@ const MobileTransitList: React.FC = () => {
             <Plus className="h-4 w-4 mr-2" />
             {language === 'english' ? 'Add' : 'சேர்க்கவும்'}
           </Button>
+        </div>
+
+        <div>
+          <label htmlFor="transit-customer" className="text-sm font-medium">{language === 'english' ? 'Select Customer' : 'வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்'}</label>
+          <Select value={customerFilter} onValueChange={setCustomerFilter}>
+            <SelectTrigger id="transit-customer"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{language === 'english' ? 'All Customers' : 'அனைத்து வாடிக்கையாளர்கள்'}</SelectItem>
+              {customers.map((customer: any) => <SelectItem key={customer.id} value={customer.id}>{getPartyDisplayName(customer, getDisplayName)} ({customer.code})</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
 
         {loading ? (

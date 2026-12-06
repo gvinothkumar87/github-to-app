@@ -1,5 +1,5 @@
 import { noteTax } from '@/utils/notePrintTemplate';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@/integrations/supabase/client';
 import { Sale, Customer, CustomerShipAddress, Item, OutwardEntry } from '@/types';
 import { CompanySetting } from '@/types/company';
 
@@ -379,6 +379,26 @@ const clearEWayDetailsCache = (ewbNo?: string) => {
   }
 };
 
+export const buildEInvoiceShipDetails = (customer: Customer, shipToAddress?: CustomerShipAddress | null) => {
+  const shipTo = getShipToDetails(customer, shipToAddress);
+  const { addr1: shipAddr1, addr2: shipAddr2, loc: shipLoc } = splitAddress(shipTo.address);
+
+  return {
+    Gstin: shipTo.gstin || 'URP',
+    LglNm: shipTo.name,
+    TrdNm: shipTo.name,
+    Addr1: shipAddr1,
+    Addr2: shipAddr2 || null,
+    Loc: shipLoc,
+    Pin: getValidPinForState(
+      getStateCodeFromGstin(shipTo.gstin || '', shipTo.stateCode || '33'),
+      shipTo.stateCode || '33',
+      shipTo.pinCode
+    ),
+    Stcd: getStateCodeFromGstin(shipTo.gstin || '', shipTo.stateCode || '33')
+  };
+};
+
 export const einvoiceService = {
   clearDedicatedEWayBillAuthFallback(settings: CompanySetting): void {
     clearEWayAuthUnavailable(settings);
@@ -479,21 +499,18 @@ export const einvoiceService = {
 
     console.log(`[Proxy] Invoking taxpro-gsp edge function for path: ${cleanPath}`);
 
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://swxbydfypyojcerentsz.supabase.co';
-    const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
-    
     // Get caller user session token for secure authorization
     const { data: { session } } = await supabase.auth.getSession();
     const userToken = session?.access_token || '';
 
-    const edgeFunctionUrl = `${supabaseUrl}/functions/v1/taxpro-gsp`;
+    const edgeFunctionUrl = `${SUPABASE_URL}/functions/v1/taxpro-gsp`;
 
     const response = await fetch(edgeFunctionUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${userToken}`,
-        'apikey': supabaseKey
+        'apikey': SUPABASE_PUBLISHABLE_KEY
       },
       body: JSON.stringify({
         sandbox,
@@ -722,8 +739,6 @@ export const einvoiceService = {
 
     const customerAddress = customer.address_english || customer.address_tamil || '';
     const { addr1: buyerAddr1, addr2: buyerAddr2, loc: buyerLoc } = splitAddress(customerAddress);
-    const shipTo = getShipToDetails(customer, shipToAddress);
-    const { addr1: shipAddr1, addr2: shipAddr2, loc: shipLoc } = splitAddress(shipTo.address);
 
     // Vehicle details
     const vehicleNo = sale.lorry_no || outwardEntry?.lorry_no || '';
@@ -789,22 +804,7 @@ export const einvoiceService = {
         Ph: customer.phone || null,
         Em: customer.email || null
       },
-      ...(shipToAddress ? {
-        ShipDtls: {
-          Gstin: shipTo.gstin || 'URP',
-          LglNm: shipTo.name,
-          TrdNm: shipTo.name,
-          Addr1: shipAddr1,
-          Addr2: shipAddr2 || null,
-          Loc: shipLoc,
-          Pin: getValidPinForState(
-            getStateCodeFromGstin(shipTo.gstin || '', shipTo.stateCode || '33'),
-            shipTo.stateCode || '33',
-            shipTo.pinCode
-          ),
-          Stcd: getStateCodeFromGstin(shipTo.gstin || '', shipTo.stateCode || '33')
-        }
-      } : {}),
+      ...(shipToAddress ? { ShipDtls: buildEInvoiceShipDetails(customer, shipToAddress) } : {}),
       ValDtls: {
         AssVal: roundedBaseAmount,
         IgstVal: 0,

@@ -1,3 +1,4 @@
+import { getLiveReadClient, useLiveRevision, hasLocalReads } from '@/integrations/powersync/runtime';
 import { useState, useEffect } from 'react';
 import { databaseService } from '../services/database.service';
 import { networkService } from '../services/network.service';
@@ -8,6 +9,8 @@ export function useOfflineData<T>(
   table: string,
   dependencies: any[] = []
 ) {
+  const liveTable = table.startsWith('offline_') ? table.substring(8) : table;
+  const liveRevision = useLiveRevision([liveTable]);
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,8 +26,8 @@ export function useOfflineData<T>(
       setError(null);
       const normalizedTable = normalizeTableName(table);
 
-      if (ONLINE_ONLY) {
-        const result = await supabase
+      if (ONLINE_ONLY || hasLocalReads(liveTable)) {
+        const result = await getLiveReadClient(liveTable)
           .from(normalizedTable as any)
           .select('*')
           .order('created_at', { ascending: false });
@@ -44,7 +47,7 @@ export function useOfflineData<T>(
 
   useEffect(() => {
     loadData();
-  }, dependencies);
+  }, [table, liveRevision, ...dependencies]);
 
   const create = async (item: Omit<T, 'id' | 'created_at' | 'updated_at'>) => {
     try {

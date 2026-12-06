@@ -75,6 +75,7 @@ export default defineConfig(({ mode }) => {
         renderer: {},
       }),
     ].filter(Boolean),
+    worker: { format: 'es' },
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

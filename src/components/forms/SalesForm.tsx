@@ -1,3 +1,4 @@
+import { getPartyDisplayName } from '@/utils/partyDisplayName';
 import { SaleConfirmationDialog } from '@/components/SaleConfirmationDialog';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -8,11 +9,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { CustomerShipAddress, OutwardEntry } from '@/types';
+import { Customer, Item, CustomerShipAddress, OutwardEntry } from '@/types';
 import { InvoiceGenerator } from '@/components/InvoiceGenerator';
 import { buildFYPrefix, extractSerialNumber } from '@/utils/financialYear';
 import { validateBillSequence } from '@/utils/billValidation';
 import { OutwardEntrySummary } from '@/components/OutwardEntrySummary';
+import { useLocations } from '@/hooks/useLocations';
 import { ShipToAddressSelect } from '@/components/ShipToAddressSelect';
 
 interface SalesFormProps {
@@ -22,9 +24,15 @@ interface SalesFormProps {
 
 export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
   const [outwardEntries, setOutwardEntries] = useState<OutwardEntry[]>([]);
+  const [selectedProductId, setSelectedProductId] = useState('');
+  const filteredOutwardEntries = outwardEntries.filter(entry => entry.item_id === selectedProductId);
   const [selectedEntry, setSelectedEntry] = useState<OutwardEntry | null>(null);
   const [selectedShipToAddressId, setSelectedShipToAddressId] = useState<string | null>(null);
   const [selectedShipToAddress, setSelectedShipToAddress] = useState<CustomerShipAddress | null>(null);
+  const { locations } = useLocations();
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [items, setItems] = useState<Item[]>([]);
+  const [quantity, setQuantity] = useState('');
   const [rate, setRate] = useState('');
   const [saleDate, setSaleDate] = useState(new Date().toISOString().split('T')[0]);
   const [billSerialNo, setBillSerialNo] = useState('');
@@ -38,22 +46,34 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
 
   useEffect(() => {
     fetchCompletedEntries();
+    const fetchOptions = async () => {
+      const [customerResult, itemResult] = await Promise.all([
+        supabase.from('customers').select('*').eq('is_active', true).order('name_english'),
+        supabase.from('items').select('*').eq('is_active', true).order('name_english'),
+      ]);
+      if (customerResult.error || itemResult.error) {
+        toast({ title: 'Error', description: 'Failed to load customers or products. Please reopen the form to retry.', variant: 'destructive' });
+        return;
+      }
+      setCustomers(customerResult.data || []);
+      setItems(itemResult.data || []);
+    };
+    fetchOptions();
   }, []);
 
-  // Auto-generate bill serial when entry is selected or special serial checkbox changes
+  // Discard an outdated request when location, date, or series changes.
   useEffect(() => {
-    if (selectedEntry && !billSerialNo) {
-      if (useSpecialSerial) {
-        generateSpecialSerial().then(serial => {
-          setBillSerialNo(serial);
-        });
-      } else {
-        generateBillSerial(selectedEntry.loading_place).then(serial => {
-          setBillSerialNo(serial);
-        });
-      }
-    }
-  }, [selectedEntry, useSpecialSerial]);
+    if (!selectedEntry || billSerialNo) return;
+    let cancelled = false;
+    const generate = async () => {
+      const serial = useSpecialSerial
+        ? await generateSpecialSerial()
+        : await generateBillSerial(selectedEntry.loading_place);
+      if (!cancelled) setBillSerialNo(serial);
+    };
+    generate();
+    return () => { cancelled = true; };
+  }, [selectedEntry?.id, selectedEntry?.loading_place, saleDate, useSpecialSerial, billSerialNo]);
 
   const fetchCompletedEntries = async () => {
     try {
@@ -94,9 +114,7 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
 
   const calculateQuantity = () => {
     if (!selectedEntry) return 0;
-    const netWeight = selectedEntry.net_weight || 0;
-    const unitWeight = selectedEntry.items?.unit_weight || 1;
-    return netWeight / unitWeight;
+    return Number(quantity) || 0;
   };
 
   const calculateTotalAmount = () => {
@@ -208,10 +226,10 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!selectedEntry || !rate) {
+    if (!selectedEntry?.customers || !selectedEntry.items || !selectedEntry.lorry_no.trim() || !Number.isFinite(Number(rate)) || Number(rate) <= 0 || !Number.isFinite(Number(quantity)) || Number(quantity) <= 0) {
       toast({
         title: language === 'english' ? 'Error' : 'பிழை',
-        description: language === 'english' ? 'Please select an entry and enter rate' : 'என்ட்ரி மற்றும் விலையை தேர்ந்தெடுக்கவும்',
+        description: language === 'english' ? 'Please select a customer and product, and enter a lorry number, positive quantity and rate' : 'என்ட்ரி மற்றும் விலையை தேர்ந்தெடுக்கவும்',
         variant: 'destructive',
       });
       return;
@@ -232,7 +250,7 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
   };
 
   const confirmSale = async () => {
-    if (loading) return;
+    if (loading || !selectedEntry) return;
     setLoading(true);
 
     try {
@@ -260,7 +278,7 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
       if (!validation.isValid) {
         toast({
           title: language === 'english' ? 'Sequence Error' : 'வரிசை பிழை',
-          description: language === 'english' ? validation.error : validation.errorTa,
+          description: language === 'english' ? validation.errorEn : validation.errorTa,
           variant: 'destructive',
         });
         setLoading(false);
@@ -367,12 +385,33 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
+            <Label htmlFor="transit-product">{language === 'english' ? 'Select Product *' : 'பொருளைத் தேர்ந்தெடுக்கவும் *'}</Label>
+            <Select value={selectedProductId} onValueChange={id => {
+              setSelectedProductId(id);
+              setSelectedEntry(null);
+              setSelectedShipToAddressId(null);
+              setSelectedShipToAddress(null);
+              setQuantity('');
+              setRate('');
+              setBillSerialNo('');
+              setUseSpecialSerial(false);
+              setShowConfirmation(false);
+            }}>
+              <SelectTrigger id="transit-product"><SelectValue placeholder={language === 'english' ? 'Choose product...' : 'பொருளைத் தேர்ந்தெடுக்கவும்...'} /></SelectTrigger>
+              <SelectContent>
+                {items.map(item => <SelectItem key={item.id} value={item.id}>{getDisplayName(item)} ({item.code})</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
             <Label htmlFor="outward-entry">
               {language === 'english' ? 'Select Outward Entry' : 'வெளிச்செல்லும் என்ட்ரியை தேர்ந்தெடுக்கவும்'}
             </Label>
-            <Select onValueChange={(value) => {
-              const entry = outwardEntries.find(e => e.id === value);
-              setSelectedEntry(entry || null);
+            <Select value={selectedEntry?.id || ''} disabled={!selectedProductId} onValueChange={(value) => {
+              const entry = filteredOutwardEntries.find(e => e.id === value);
+              setSelectedEntry(entry ? { ...entry } : null);
+              setQuantity(entry ? String((entry.net_weight || 0) / (entry.items?.unit_weight || 1)) : '');
+              setRate('');
               setSelectedShipToAddressId(null);
               setSelectedShipToAddress(null);
               setBillSerialNo(''); // Reset bill serial to trigger auto-generation
@@ -391,17 +430,79 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
                 <SelectValue placeholder={language === 'english' ? 'Choose entry...' : 'என்ட்ரியை தேர்ந்தெடுக்கவும்...'} />
               </SelectTrigger>
               <SelectContent>
-                {outwardEntries.map((entry) => (
+                {filteredOutwardEntries.map((entry) => (
                   <SelectItem key={entry.id} value={entry.id}>
-                    S.No: {entry.serial_no} - {getDisplayName(entry.customers!)} - {getDisplayName(entry.items!)} ({entry.net_weight} KG)
+                    S.No: {entry.serial_no} - {getPartyDisplayName(entry.customers!, getDisplayName)} - {getDisplayName(entry.items!)} ({entry.net_weight} KG)
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
 
+          {selectedProductId && filteredOutwardEntries.length === 0 && (
+            <p className="text-sm text-muted-foreground">{language === 'english' ? 'No completed, unsold outward entries for this product.' : 'இந்தப் பொருளுக்கு முடிக்கப்பட்ட, விற்கப்படாத வெளிச்செல்லும் பதிவுகள் இல்லை.'}</p>
+          )}
+
           {selectedEntry && (
             <OutwardEntrySummary entry={selectedEntry} customer={selectedEntry.customers} item={selectedEntry.items} />
+          )}
+
+          {selectedEntry && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="sale-customer">{language === 'english' ? 'Customer *' : 'வாடிக்கையாளர் *'}</Label>
+                <Select value={selectedEntry.customer_id} onValueChange={id => {
+                  const customer = customers.find(c => c.id === id);
+                  if (!customer) return;
+                  setSelectedEntry({ ...selectedEntry, customer_id: id, customers: customer });
+                  setSelectedShipToAddressId(null);
+                  setSelectedShipToAddress(null);
+                }}>
+                  <SelectTrigger id="sale-customer"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {selectedEntry.customers && !customers.some(c => c.id === selectedEntry.customer_id) && <SelectItem value={selectedEntry.customer_id}>{getDisplayName(selectedEntry.customers)}</SelectItem>}
+                    {customers.map(c => <SelectItem key={c.id} value={c.id}>{getDisplayName(c)} ({c.code})</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="sale-product">{language === 'english' ? 'Product *' : 'பொருள் *'}</Label>
+                <Select value={selectedEntry.item_id} onValueChange={id => {
+                  const item = items.find(i => i.id === id);
+                  if (!item) return;
+                  setSelectedEntry({ ...selectedEntry, item_id: id, items: item });
+                  setQuantity(String((selectedEntry.net_weight || 0) / (item.unit_weight || 1)));
+                }}>
+                  <SelectTrigger id="sale-product"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {selectedEntry.items && !items.some(i => i.id === selectedEntry.item_id) && <SelectItem value={selectedEntry.item_id}>{getDisplayName(selectedEntry.items)}</SelectItem>}
+                    {items.map(i => <SelectItem key={i.id} value={i.id}>{getDisplayName(i)} ({i.code})</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="sale-loading-place">{language === 'english' ? 'Loading Place *' : 'ஏற்றும் இடம் *'}</Label>
+                <Select value={selectedEntry.loading_place} onValueChange={value => {
+                  setSelectedEntry({ ...selectedEntry, loading_place: value });
+                  setBillSerialNo('');
+                }}>
+                  <SelectTrigger id="sale-loading-place"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {selectedEntry.loading_place && !locations.some(l => l.location_code === selectedEntry.loading_place) && <SelectItem value={selectedEntry.loading_place}>{selectedEntry.loading_place}</SelectItem>}
+                    {locations.map(l => <SelectItem key={l.id} value={l.location_code}>{l.location_name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="sale-lorry">{language === 'english' ? 'Lorry Number *' : 'லாரி எண் *'}</Label>
+                <Input id="sale-lorry" value={selectedEntry.lorry_no} onChange={e => setSelectedEntry({ ...selectedEntry, lorry_no: e.target.value })} required />
+              </div>
+              <div>
+                <Label htmlFor="sale-quantity">{language === 'english' ? 'Bill Quantity' : 'பில் அளவு'} ({selectedEntry.items?.unit}) *</Label>
+                <Input id="sale-quantity" type="number" min="0.001" step="any" value={quantity} onChange={e => setQuantity(e.target.value)} required />
+                <p className="text-xs text-muted-foreground">{language === 'english' ? 'Defaults to net weight ÷ product unit weight. Adjust for this sale if needed.' : 'நிகர எடை ÷ பொருள் யூனிட் எடை. தேவையெனில் மாற்றலாம்.'}</p>
+              </div>
+            </div>
           )}
 
           {selectedEntry && (
@@ -424,7 +525,7 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
               id="sale-date"
               type="date"
               value={saleDate}
-              onChange={(e) => setSaleDate(e.target.value)}
+              onChange={(e) => { setSaleDate(e.target.value); setBillSerialNo(''); }}
               required
             />
           </div>
@@ -480,7 +581,7 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
                 <span>{selectedEntry.net_weight} KG</span>
               </div>
               <div className="flex justify-between items-center text-sm">
-                <span>{language === 'english' ? 'Bill Quantity (Net÷Unit):' : 'பில் அளவு (நிகர÷யூனிட்):'}</span>
+                <span>{language === 'english' ? 'Bill Quantity:' : 'பில் அளவு (நிகர÷யூனிட்):'}</span>
                 <span>{calculateQuantity().toFixed(2)} {selectedEntry.items?.unit}</span>
               </div>
               <div className="flex justify-between items-center text-sm">

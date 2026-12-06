@@ -1,3 +1,4 @@
+import { getLiveReadClient, useLiveRevision } from '@/integrations/powersync/runtime';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -51,6 +52,7 @@ export const UnifiedBillsList = ({
   onPrintCreditNote,
   onEditOutwardEntry
 }: UnifiedBillsListProps) => {
+  const liveRevision = useLiveRevision(['sales', 'outward_entries', 'customers', 'items', 'debit_notes', 'credit_notes', 'customer_ship_addresses']);
   const [auditView, setAuditView] = useState(false);
   const [cancellingBill, setCancellingBill] = useState<UnifiedBill | null>(null);
   const [cancelReason, setCancelReason] = useState('');
@@ -89,14 +91,14 @@ export const UnifiedBillsList = ({
 
   useEffect(() => {
     fetchAllBills();
-  }, []);
+  }, [liveRevision]);
 
   const fetchAllBills = async () => {
     try {
       setLoading(true);
 
       // Fetch sales
-      const { data: salesData, error: salesError } = await supabase
+      const { data: salesData, error: salesError } = await getLiveReadClient()
         .from('sales')
         .select(`
           *,
@@ -110,7 +112,7 @@ export const UnifiedBillsList = ({
         .order('created_at', { ascending: false });
 
       // Fetch debit notes
-      const { data: debitNotesData, error: debitNotesError } = await supabase
+      const { data: debitNotesData, error: debitNotesError } = await getLiveReadClient()
         .from('debit_notes')
         .select(`
           *,
@@ -119,7 +121,7 @@ export const UnifiedBillsList = ({
         .order('created_at', { ascending: false });
 
       // Fetch credit notes
-      const { data: creditNotesData, error: creditNotesError } = await supabase
+      const { data: creditNotesData, error: creditNotesError } = await getLiveReadClient()
         .from('credit_notes')
         .select(`
           *,
@@ -128,7 +130,7 @@ export const UnifiedBillsList = ({
         .order('created_at', { ascending: false });
 
       // Fetch all outward entries (including those without sales)
-      const { data: outwardEntriesData, error: outwardEntriesError } = await supabase
+      const { data: outwardEntriesData, error: outwardEntriesError } = await getLiveReadClient()
         .from('outward_entries')
         .select(`
           *,

@@ -35,6 +35,7 @@ const MobileItemForm: React.FC<MobileItemFormProps> = ({ itemId }) => {
     description_tamil: '',
     is_active: true,
     kooli: '0',
+    mamul: '0',
   });
 
   useEffect(() => {
@@ -54,7 +55,8 @@ const MobileItemForm: React.FC<MobileItemFormProps> = ({ itemId }) => {
           ...item,
           gst_percentage: item.gst_percentage?.toString() || '0',
           unit_weight: item.unit_weight?.toString() || '1',
-          kooli: item.kooli?.toString() || '0'
+          kooli: item.kooli?.toString() || '0',
+          mamul: item.mamul?.toString() ?? '0'
         });
       }
     } catch (error) {
@@ -78,6 +80,7 @@ const MobileItemForm: React.FC<MobileItemFormProps> = ({ itemId }) => {
         gst_percentage: parseFloat(formData.gst_percentage),
         unit_weight: parseFloat(formData.unit_weight),
         kooli: parseFloat(formData.kooli),
+        mamul: Number(formData.mamul),
       };
 
       if (itemId) {
@@ -232,6 +235,20 @@ const MobileItemForm: React.FC<MobileItemFormProps> = ({ itemId }) => {
                   value={formData.kooli}
                   onChange={(e) => setFormData({ ...formData, kooli: e.target.value })}
                   placeholder={language === 'english' ? 'Enter Kooli' : 'கூலியை உள்ளிடவும்'}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="mamul">
+                  {language === 'english' ? 'Mamul' : 'மாமூல்'}
+                </Label>
+                <Input
+                  id="mamul"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={formData.mamul}
+                  onChange={(e) => setFormData({ ...formData, mamul: e.target.value })}
                 />
               </div>
 

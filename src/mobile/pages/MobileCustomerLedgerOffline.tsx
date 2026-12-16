@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { CombinedPartyLedger } from '@/components/CombinedPartyLedger';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +14,8 @@ import { databaseService } from '../services/database.service';
 
 interface CustomerLedgerEntry {
   id: string;
+  quantity?: number | null;
+  rate?: number | null;
   customer_id: string;
   transaction_type: string;
   transaction_date: string;
@@ -244,6 +247,7 @@ const MobileCustomerLedgerOffline: React.FC = () => {
       </div>
 
       <div className="p-4">
+        {selectedCustomer && <CombinedPartyLedger role="customer" id={selectedCustomerId} from={dateFrom} to={dateTo} />}
         {selectedCustomer && (
           <>
             {/* Customer Info */}

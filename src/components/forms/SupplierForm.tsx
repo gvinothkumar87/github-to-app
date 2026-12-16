@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { Supplier } from "@/types";
+import { usePartyRole } from '../usePartyRole';
 
 interface SupplierFormProps {
   supplier?: Supplier;
@@ -48,6 +49,7 @@ const getSupplierFormData = (supplier?: Supplier) => ({
 });
 
 export function SupplierForm({ supplier, onSuccess, onCancel }: SupplierFormProps) {
+  const party = usePartyRole('supplier', supplier?.id);
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState(getSupplierFormData(supplier));
@@ -96,7 +98,10 @@ export function SupplierForm({ supplier, onSuccess, onCancel }: SupplierFormProp
     setLoading(true);
 
     try {
-      if (supplier) {
+      if (party.both) {
+        await party.save({ ...formData, code: supplier?.code ?? await getNextSupplierCode() });
+        toast({ title: "Customer and supplier linked" });
+      } else if (supplier) {
         const { error } = await supabase
           .from("suppliers")
           .update(formData)
@@ -140,6 +145,7 @@ export function SupplierForm({ supplier, onSuccess, onCancel }: SupplierFormProp
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {party.field}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <Label htmlFor="name_english">Supplier Name (English) *</Label>

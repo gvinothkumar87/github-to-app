@@ -20,7 +20,7 @@ export function StockLedgerView() {
   const [ledgerEntries, setLedgerEntries] = useState<any[]>([]);
   const [currentStock, setCurrentStock] = useState(0);
   const [openingStock, setOpeningStock] = useState(0);
-  const { getDisplayName } = useLanguage();
+  const { language, getDisplayName } = useLanguage();
 
   useEffect(() => {
     fetchItems();
@@ -122,7 +122,7 @@ export function StockLedgerView() {
                   <SelectContent>
                     {locations.map((loc) => (
                       <SelectItem key={loc.id} value={loc.location_code}>
-                        {language === 'english' ? loc.location_code : loc.location_name_tamil || loc.location_code}
+                        {language === 'english' ? loc.location_code : loc.location_name || loc.location_code}
                       </SelectItem>
                     ))}
                   </SelectContent>

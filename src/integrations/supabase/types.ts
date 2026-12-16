@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      customer_supplier_links: {
+        Row: { customer_id: string; supplier_id: string; linked_at: string; linked_by: string }
+        Insert: { customer_id: string; supplier_id: string }
+        Update: never
+        Relationships: []
+      }
       cancelled_bills: {
         Row: { id: string; bill_type: string; source_ids: string[]; bill_no: string; reason: string; cancelled_at: string; cancelled_by: string; snapshot: Json }
         Insert: { id?: string; bill_type: string; source_ids: string[]; bill_no: string; reason: string; cancelled_at?: string; cancelled_by?: string; snapshot: Json }
@@ -7115,6 +7121,14 @@ export type Database = {
       }
     }
     Functions: {
+      save_dual_party: {
+        Args: { p_role: string; p_id: string | null; p_details: Json; p_other_id: string | null }
+        Returns: string
+      }
+      combined_party_statement: {
+        Args: { p_role: string; p_id: string; p_from: string | null; p_to: string | null; p_offset: number }
+        Returns: Json
+      }
       list_direct_bills_for_link: {
         Args: { p_search: string; p_offset: number }
         Returns: Json

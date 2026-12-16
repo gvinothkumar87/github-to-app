@@ -1,4 +1,5 @@
 import type { Customer, Item } from '@/types';
+import type { Tables } from '@/integrations/supabase/types';
 import { SaleConfirmationDialog } from '@/components/SaleConfirmationDialog';
 import { isActiveParty } from '@/utils/partyStatus';
 import React, { useState, useEffect, useRef } from 'react';
@@ -100,11 +101,11 @@ const MobileSalesForm: React.FC = () => {
   }, [formData.quantity, formData.rate, selectedEntry, items]);
 
   // Get sales data for bill generation
-  const { data: salesData } = useEnhancedOfflineData('offline_sales');
+  const { data: salesData } = useEnhancedOfflineData<Tables<'sales'>>('offline_sales');
 
   // Get IDs of outward entries that already have sales
   const salesOutwardEntryIds = new Set(
-    (salesData || []).map((sale: any) => sale.outward_entry_id).filter(Boolean)
+    salesData.map(sale => sale.outward_entry_id).filter(Boolean)
   );
 
   const availableEntries = outwardEntries.filter((entry: any) =>

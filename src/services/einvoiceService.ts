@@ -3,6 +3,24 @@ import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '@/integrations
 import { Sale, Customer, CustomerShipAddress, Item, OutwardEntry } from '@/types';
 import { CompanySetting } from '@/types/company';
 
+interface EWayBillResult {
+  ewayBillNo: string;
+  ewayBillDate: string;
+  ewayBillValidUpto?: string;
+  correctedDistance: number;
+}
+
+interface EInvoiceResult {
+  irn: string;
+  signedQrcode: string;
+  ackNo: string;
+  ackDate: string;
+  ewayBillNo: string;
+  ewayBillDate: string;
+  ewayBillValidUpto: string;
+  correctedDistance?: number;
+}
+
 // Helper to format date in DD/MM/YYYY format
 const formatDateDDMMYYYY = (dateStr: string) => {
   if (!dateStr) return '';
@@ -692,7 +710,7 @@ export const einvoiceService = {
     transDocDt?: string;
     vehType?: 'R' | 'O';
     transMode?: '1' | '2' | '3' | '4';
-  }): Promise<{ irn: string; ewayBillNo?: string; signedQrcode: string }> {
+  }): Promise<EInvoiceResult> {
     const {
       sale,
       allSales,
@@ -973,8 +991,8 @@ export const einvoiceService = {
     if ((isSuccess && parsedData?.Irn) || (isDuplicate && dupInfo)) {
       const data = parsedData || {};
       const irn = data.Irn || dupInfo.Desc.Irn;
-      const ackNo = (data.AckNo || dupInfo.Desc.AckNo)?.toString() || '';
-      const ackDate = data.AckDt || dupInfo.Desc.AckDt || '';
+      const ackNo = (data.AckNo || dupInfo?.Desc?.AckNo)?.toString() || '';
+      const ackDate = data.AckDt || dupInfo?.Desc?.AckDt || '';
       const signedInvoice = data.SignedInvoice || '';
       const signedQrcode = data.SignedQRCode || '';
       const ewayBillNo = (data.EwbNo || data.ewbNo || result.EwbNo || result.ewbNo)?.toString() || '';
@@ -1029,7 +1047,7 @@ export const einvoiceService = {
     vehType?: 'R' | 'O';
     transMode?: '1' | '2' | '3' | '4';
     outwardEntry?: OutwardEntry | null;
-  }): Promise<{ ewayBillNo: string; ewayBillDate: string }> {
+  }): Promise<EWayBillResult> {
     const {
       sale,
       companySettings,
@@ -1294,7 +1312,7 @@ export const einvoiceService = {
     vehType?: 'R' | 'O';
     transMode?: '1' | '2' | '3' | '4';
     transactionType?: number;
-  }): Promise<{ ewayBillNo: string; ewayBillDate: string }> {
+  }): Promise<EWayBillResult> {
     const {
       sale,
       allSales,

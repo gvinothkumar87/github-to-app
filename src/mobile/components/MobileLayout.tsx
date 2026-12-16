@@ -10,13 +10,15 @@ interface MobileLayoutProps {
   title?: string;
   action?: React.ReactNode;
   showBackButton?: boolean;
+  onBack?: () => void;
 }
 
 export const MobileLayout: React.FC<MobileLayoutProps> = ({ 
   children, 
   title, 
   action,
-  showBackButton = false
+  showBackButton = false,
+  onBack
 }) => {
   const navigate = useNavigate();
   
@@ -37,7 +39,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 {showBackButton && (
-                  <Button variant="ghost" size="sm" onClick={handleBack}>
+                  <Button variant="ghost" size="sm" onClick={onBack ?? handleBack}>
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
                 )}

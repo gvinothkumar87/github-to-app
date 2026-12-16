@@ -6,14 +6,19 @@ import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
-import { Purchase } from '@/types';
+import type { QueryData } from '@supabase/supabase-js';
+
+const purchaseListQuery = () => supabase
+  .from('purchases')
+  .select('id,bill_serial_no,inward_entry_id,purchase_date,quantity,total_amount,suppliers(name_english,name_tamil),items(name_english,name_tamil,unit)')
+  .order('purchase_date', { ascending: false });
 
 const MobilePurchaseList: React.FC = () => {
   const navigate = useNavigate();
   const { language, getDisplayName } = useLanguage();
   const { toast } = useToast();
   
-  const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [purchases, setPurchases] = useState<QueryData<ReturnType<typeof purchaseListQuery>>>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -22,14 +27,7 @@ const MobilePurchaseList: React.FC = () => {
 
   const fetchPurchases = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('purchases')
-      .select(`
-        *,
-        suppliers (name_english, name_tamil),
-        items (name_english, name_tamil, unit)
-      `)
-      .order('purchase_date', { ascending: false });
+    const { data, error } = await purchaseListQuery();
 
     if (error) {
       toast({
@@ -38,7 +36,7 @@ const MobilePurchaseList: React.FC = () => {
         description: error.message,
       });
     } else {
-      setPurchases(data as any || []);
+      setPurchases(data || []);
     }
     setLoading(false);
   };
@@ -54,15 +52,15 @@ const MobilePurchaseList: React.FC = () => {
               <Card key={purchase.id} className="p-4 space-y-3 shadow-sm">
                 <div className="flex justify-between items-start">
                   <div>
-                    <div className="font-medium text-sm">#{purchase.bill_no}</div>
+                    <div className="font-medium text-sm">{purchase.bill_serial_no ? '#' + purchase.bill_serial_no : '—'}</div>
                     <div className="text-xs text-muted-foreground">
                       {new Date(purchase.purchase_date).toLocaleDateString()}
                     </div>
                   </div>
-                  <Badge variant={purchase.status === 'completed' ? 'default' : 'secondary'} className="text-xs">
-                    {purchase.status === 'completed' 
-                      ? (language === 'english' ? 'Completed' : 'முடிந்தது')
-                      : (language === 'english' ? 'Pending' : 'நிலுவையில்')}
+                  <Badge variant="secondary" className="text-xs">
+                    {purchase.inward_entry_id
+                      ? (language === 'english' ? 'From transit' : 'போக்குவரத்திலிருந்து')
+                      : (language === 'english' ? 'Direct' : 'நேரடி')}
                   </Badge>
                 </div>
 

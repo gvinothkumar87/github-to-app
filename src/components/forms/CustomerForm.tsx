@@ -9,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Customer, CustomerShipAddress } from '@/types';
 import { Checkbox } from '@/components/ui/checkbox';
+import { usePartyRole } from '../usePartyRole';
 
 type ShipAddressFormRow = {
   id?: string;
@@ -35,6 +36,7 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ customer, onSuccess,
   const { language } = useLanguage();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const party = usePartyRole('customer', customer?.id);
   const [shipAddresses, setShipAddresses] = useState<ShipAddressFormRow[]>([]);
   const [deletedShipAddressIds, setDeletedShipAddressIds] = useState<string[]>([]);
 
@@ -208,7 +210,9 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ customer, onSuccess,
 
     try {
       let customerId = customer?.id;
-      if (customer) {
+      if (party.both) {
+        customerId = await party.save(formData);
+      } else if (customer) {
         const { error } = await supabase
           .from('customers')
           .update(formData)
@@ -261,6 +265,7 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ customer, onSuccess,
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {party.field}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <Label htmlFor="name_english">

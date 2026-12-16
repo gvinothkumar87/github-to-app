@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { CombinedPartyLedger } from './CombinedPartyLedger';
 import { supabase } from "@/integrations/supabase/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -107,6 +108,7 @@ export function SupplierLedgerView() {
               </Select>
             </div>
 
+            {selectedSupplier && <CombinedPartyLedger role="supplier" id={selectedSupplier} />}
             {selectedSupplier && (
               <div className="text-xl font-semibold">
                 Current Balance: ₹{balance.toFixed(2)}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { usePartyRole } from '@/components/usePartyRole';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,7 +16,10 @@ interface MobileCustomerFormProps {
   customerId?: string;
 }
 
-const MobileCustomerForm: React.FC<MobileCustomerFormProps> = ({ customerId }) => {
+const MobileCustomerForm: React.FC<MobileCustomerFormProps> = ({ customerId: suppliedId }) => {
+  const { id } = useParams();
+  const customerId = suppliedId ?? id;
+  const party = usePartyRole('customer', customerId);
   const { language } = useLanguage();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -73,7 +77,10 @@ const MobileCustomerForm: React.FC<MobileCustomerFormProps> = ({ customerId }) =
     setLoading(true);
 
     try {
-      if (customerId) {
+      if (party.both) {
+        await party.save(formData);
+        toast({ title: 'Customer and supplier linked' });
+      } else if (customerId) {
         await update(customerId, formData);
         toast({
           title: language === 'english' ? 'Success' : 'வெற்றி',
@@ -114,6 +121,7 @@ const MobileCustomerForm: React.FC<MobileCustomerFormProps> = ({ customerId }) =
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
+              {party.field}
               <div>
                 <Label htmlFor="name_english">
                   {language === 'english' ? 'Name (English)' : 'பெயர் (ஆங்கிலம்)'} *

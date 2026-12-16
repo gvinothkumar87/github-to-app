@@ -105,7 +105,7 @@ export const EditInwardEntryForm = ({ inwardEntry, supplier, item, onSuccess, on
 
       if (assocPurchase) {
         const qty = assocPurchase.quantity;
-        const rate = parseFloat(assocPurchase.rate);
+        const rate = assocPurchase.rate;
         const totalAmount = qty * rate;
 
         const { error: purchaseError } = await supabase

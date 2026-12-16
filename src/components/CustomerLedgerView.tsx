@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { CombinedPartyLedger } from './CombinedPartyLedger';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -456,6 +457,7 @@ export const CustomerLedgerView = () => {
             </div>
           </div>
 
+          {selectedCustomerId && <CombinedPartyLedger role="customer" id={selectedCustomerId} from={dateFrom} to={dateTo} />}
           {selectedCustomerId && (
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6 p-4 bg-muted rounded-lg">
               <div className="text-center">

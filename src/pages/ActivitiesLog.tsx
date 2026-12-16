@@ -110,7 +110,7 @@ export default function ActivitiesLog() {
         }
       }
 
-      // 3. Fetch Purchases (Note: Purchases may not have loading_place)
+      // 3. Fetch purchases by their recorded mill.
       if (typeFilter === 'all' || typeFilter === 'purchase') {
         let query = supabase
           .from('purchases')
@@ -118,17 +118,10 @@ export default function ActivitiesLog() {
           .gte('purchase_date', fromDate)
           .lte('purchase_date', toDate);
 
+        if (millFilter !== 'all') query = query.eq('mill', millFilter);
         const { data: purchaseData, error: purchaseError } = await query;
         if (!purchaseError && purchaseData) {
           purchaseData.forEach(purchase => {
-            // Purchases don't have location explicitly yet. We show them on 'all' or default location 'N/A'
-            if (millFilter !== 'all' && purchase.location_code !== millFilter) {
-               // If purchases had a location code, we would filter it here.
-               // For now, if a specific mill is selected, we might still want to show purchases if they are global, 
-               // but to be strict with the mill filter, we might exclude them unless we add a location to purchases.
-               // Let's assume purchases are global for now, or skip them if filtering by mill specifically.
-               return; 
-            }
             allActivities.push({
               id: purchase.id,
               type: 'purchase',
@@ -137,16 +130,16 @@ export default function ActivitiesLog() {
               party_name: getDisplayName(purchase.suppliers),
               details: getDisplayName(purchase.items),
               amount_or_qty: `₹${(purchase.total_amount || 0).toFixed(2)}`,
-              location: purchase.location_code || 'N/A',
+              location: purchase.mill || 'N/A',
               raw_data: purchase,
             });
           });
         }
       }
 
-      // 4. Fetch Receipts
-      if (typeFilter === 'all' || typeFilter === 'receipt') {
-        let query = supabase
+      // 4. Receipts are customer-level and have no mill attribution.
+      if (millFilter === 'all' && (typeFilter === 'all' || typeFilter === 'receipt')) {
+        const query = supabase
           .from('receipts')
           .select(`*, customers(*)`)
           .gte('receipt_date', fromDate)
@@ -155,17 +148,15 @@ export default function ActivitiesLog() {
         const { data: receiptData, error: receiptError } = await query;
         if (!receiptError && receiptData) {
           receiptData.forEach(receipt => {
-             if (millFilter !== 'all' && receipt.location_code !== millFilter) return;
-             
             allActivities.push({
               id: receipt.id,
               type: 'receipt',
               date: receipt.receipt_date,
               reference_no: receipt.receipt_no || 'N/A',
               party_name: getDisplayName(receipt.customers),
-              details: receipt.payment_mode || 'Payment',
+              details: receipt.payment_method || 'Payment',
               amount_or_qty: `₹${(receipt.amount || 0).toFixed(2)}`,
-              location: receipt.location_code || 'N/A',
+              location: 'N/A',
               raw_data: receipt,
             });
           });
@@ -313,7 +304,7 @@ export default function ActivitiesLog() {
                     <SelectItem value="all">{language === 'english' ? 'All Mills' : 'அனைத்து மில்களும்'}</SelectItem>
                     {locations.map((loc) => (
                       <SelectItem key={loc.id} value={loc.location_code}>
-                        {language === 'english' ? loc.location_code : loc.location_name_tamil || loc.location_code}
+                        {language === 'english' ? loc.location_code : loc.location_name || loc.location_code}
                       </SelectItem>
                     ))}
                   </SelectContent>

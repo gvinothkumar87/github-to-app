@@ -57,6 +57,8 @@ export interface Item {
 }
 
 export interface OutwardEntry {
+  is_posted?: boolean | null;
+  ledger_transaction_id?: string | null;
   id: string;
   serial_no: number;
   entry_date: string;

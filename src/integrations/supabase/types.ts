@@ -7115,6 +7115,34 @@ export type Database = {
       }
     }
     Functions: {
+      list_direct_bills_for_link: {
+        Args: { p_search: string; p_offset: number }
+        Returns: Json
+      }
+      link_posted_outward_to_direct_bill: {
+        Args: {
+          p_outward_id: string
+          p_sale_id: string
+          p_reason: string
+          p_outward_updated_at: string
+          p_versions: Json
+        }
+        Returns: undefined
+      }
+      has_linked_direct_sale: {
+        Args: { p_sale_ids: string[] }
+        Returns: boolean
+      }
+      link_posted_outward_to_direct_sale: {
+        Args: {
+          p_outward_id: string
+          p_sale_id: string
+          p_reason: string
+          p_outward_updated_at: string
+          p_sale_updated_at: string
+        }
+        Returns: undefined
+      }
       cancel_bill: {
         Args: { p_type: string; p_ids: string[]; p_reason: string }
         Returns: string

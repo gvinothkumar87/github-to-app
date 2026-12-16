@@ -14,6 +14,8 @@ import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { cancelBill } from '@/services/billCancellationService';
 import { CancelledBillsAudit } from './CancelledBillsAudit';
+import { useAdminCheck } from '@/hooks/useAdminCheck';
+import { LinkDirectBill } from './LinkDirectBill';
 import { useLocations } from '@/hooks/useLocations';
 
 type BillType = 'all' | 'sales' | 'debit_notes' | 'credit_notes' | 'outward_entries';
@@ -54,6 +56,7 @@ export const UnifiedBillsList = ({
 }: UnifiedBillsListProps) => {
   const liveRevision = useLiveRevision(['sales', 'outward_entries', 'customers', 'items', 'debit_notes', 'credit_notes', 'customer_ship_addresses']);
   const [auditView, setAuditView] = useState(false);
+  const { isAdmin } = useAdminCheck();
   const [cancellingBill, setCancellingBill] = useState<UnifiedBill | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelBusy, setCancelBusy] = useState(false);
@@ -590,7 +593,14 @@ export const UnifiedBillsList = ({
                         {getBillTypeLabel(bill.type)}
                       </Badge>
                     </TableCell>
-                    <TableCell className="font-medium">{bill.bill_no}</TableCell>
+                    <TableCell className="font-medium">
+                      {bill.bill_no}
+                      {bill.type === 'sale' && bill.outward_entry && (
+                        <div className="text-xs text-muted-foreground">
+                          {language === 'english' ? 'Outward' : 'வெளிச்செல்லும் பதிவு'} #{bill.outward_entry.serial_no}
+                        </div>
+                      )}
+                    </TableCell>
                     <TableCell>
                       {bill.entry_date ? new Date(bill.entry_date).toLocaleDateString('en-IN') : '-'}
                     </TableCell>
@@ -642,7 +652,16 @@ export const UnifiedBillsList = ({
                       {bill.type !== 'sale' && bill.type !== 'outward_entry' && '-'}
                     </TableCell>
                     <TableCell>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        {isAdmin && bill.type === 'outward_entry' && bill.outward_entry?.is_completed &&
+                          bill.outward_entry.is_posted && bill.outward_entry.ledger_transaction_id && (
+                            <LinkDirectBill entry={bill.outward_entry} customer={bill.customer_name}
+                              item={bill.item_name} onLinked={(saleIds) => {
+                                setBills(current => current.filter(row => row.id !== bill.id).map(row =>
+                                  saleIds.includes(row.id) ? { ...row, outward_entry: bill.outward_entry,
+                                    entry_date: bill.entry_date, data: { ...row.data, outward_entry_id: bill.id } } : row));
+                              }} />
+                          )}
                         <Button
                           size="sm"
                           variant="outline"

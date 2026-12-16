@@ -13,7 +13,8 @@ interface SalesLedgerEntry {
   id: string;
   customer_id: string;
   item_id: string;
-  outward_entry_id: string;
+  outward_entry_id: string | null;
+  lorry_no?: string | null;
   quantity: number;
   rate: number;
   total_amount: number;
@@ -36,6 +37,7 @@ interface SalesLedgerEntry {
   };
   outward_entries?: {
     id: string;
+    lorry_no: string;
     entry_date: string;
     empty_weight: number;
     load_weight: number;
@@ -119,8 +121,9 @@ export const SalesLedgerView: React.FC = () => {
             name_tamil,
             code
           ),
-          outward_entries (
+          outward_entries!sales_outward_entry_id_fkey (
             id,
+            lorry_no,
             entry_date,
             empty_weight,
             load_weight,
@@ -260,6 +263,7 @@ export const SalesLedgerView: React.FC = () => {
                   <TableHead>{language === 'english' ? 'Entry Date' : 'என்ட்ரி தேதி'}</TableHead>
                   <TableHead>{language === 'english' ? 'Bill Date' : 'பில் தேதி'}</TableHead>
                   <TableHead>{language === 'english' ? 'Customer' : 'வாடிக்கையாளர்'}</TableHead>
+                  <TableHead className="whitespace-nowrap">{language === 'english' ? 'Lorry No.' : 'லாரி எண்'}</TableHead>
                   <TableHead>{language === 'english' ? 'Item' : 'பொருள்'}</TableHead>
                   <TableHead>{language === 'english' ? 'Empty Weight' : 'வெற்று எடை'}</TableHead>
                   <TableHead>{language === 'english' ? 'Load Weight' : 'ஏற்றப்பட்ட எடை'}</TableHead>
@@ -273,13 +277,13 @@ export const SalesLedgerView: React.FC = () => {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="text-center py-8">
+                    <TableCell colSpan={12} className="text-center py-8">
                       {language === 'english' ? 'Loading...' : 'ஏற்றுகிறது...'}
                     </TableCell>
                   </TableRow>
                 ) : salesData.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={12} className="text-center py-8 text-muted-foreground">
                       {language === 'english' ? 'No sales data found' : 'விற்பனை தரவு கிடைக்கவில்லை'}
                     </TableCell>
                   </TableRow>
@@ -299,6 +303,9 @@ export const SalesLedgerView: React.FC = () => {
                             {sale.customers?.code}
                           </div>
                         </div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {sale.lorry_no?.trim() || sale.outward_entries?.lorry_no?.trim() || '—'}
                       </TableCell>
                       <TableCell>
                         <div>

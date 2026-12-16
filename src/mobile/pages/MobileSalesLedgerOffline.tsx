@@ -15,7 +15,8 @@ interface SalesLedgerEntry {
   id: string;
   customer_id: string;
   item_id: string;
-  outward_entry_id: string;
+  outward_entry_id: string | null;
+  lorry_no?: string | null;
   quantity: number;
   rate: number;
   total_amount: number;
@@ -85,6 +86,7 @@ const MobileSalesLedgerOffline: React.FC = () => {
 
         return {
           ...sale,
+          lorry_no: sale.lorry_no?.trim() || outward?.lorry_no?.trim(),
           customer_name_english: customer?.name_english,
           customer_code: customer?.code,
           item_name_english: item?.name_english,
@@ -291,6 +293,7 @@ const MobileSalesLedgerOffline: React.FC = () => {
                         <div className="text-xs text-muted-foreground">
                           {sale.item_name_english} ({sale.item_code})
                         </div>
+                        <div className="text-xs">Lorry No. {sale.lorry_no || '—'}</div>
                       </div>
                       <div className="text-right">
                         <div className="font-bold text-green-600">₹{sale.total_amount.toLocaleString()}</div>

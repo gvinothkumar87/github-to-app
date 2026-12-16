@@ -142,6 +142,7 @@ export class DatabaseService {
       `CREATE TABLE IF NOT EXISTS offline_sales (
         id TEXT PRIMARY KEY,
         outward_entry_id TEXT NOT NULL,
+        lorry_no TEXT,
         customer_id TEXT NOT NULL,
         item_id TEXT NOT NULL,
         quantity REAL NOT NULL,
@@ -362,15 +363,16 @@ export class DatabaseService {
     }
   }
 
-  // Schema migration for sales (for future extensions)
+  // Keep the bill vehicle available even when there is no linked dispatch.
   private async ensureSalesColumns(): Promise<void> {
     if (!this.db) throw new Error('Database not initialized');
     try {
       const res = await this.db.query(`PRAGMA table_info(offline_sales)`);
       const cols = (res.values || []).map((r: any) => r.name);
       
-      // Add any missing columns for sales if needed in future
-      // Currently sales table is complete
+      if (!cols.includes('lorry_no')) {
+        await this.db.execute('ALTER TABLE offline_sales ADD COLUMN lorry_no TEXT');
+      }
     } catch (e) {
       console.warn('ensureSalesColumns failed:', e);
     }

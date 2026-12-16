@@ -18,6 +18,11 @@ export async function cancelBill(type: CancellableBillType, ids: string[], reaso
   const { data, error } = await supabase.from(tables[type]).select('*').in('id', ids);
   if (error) throw error;
   if (data.length !== ids.length) throw new Error('Bill changed. Refresh and try again.');
+  if (type === 'sale' && data.some(row => 'outward_entry_id' in row && row.outward_entry_id)) {
+    const check = await supabase.rpc('has_linked_direct_sale', { p_sale_ids: ids });
+    if (check.error) throw check.error;
+    if (check.data) throw new Error('A linked direct bill cannot be cancelled.');
+  }
   const cancelledEwbs = new Set<string>();
   const cancelledIrns = new Set<string>();
   for (const record of data) {

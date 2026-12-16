@@ -1,3 +1,6 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { receiptReport } from '@/lib/exports/entryReports';
+import { reportPages } from '@/lib/exports/reportPages';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -51,17 +54,17 @@ export const ReceiptsList = () => {
     setLoading(true);
     try {
       // Fetch receipts
-      const { data: receiptsData, error: receiptsError } = await supabase
+      const { data: receiptsData, error: receiptsError } = await reportPages(supabase
         .from('receipts')
         .select('*')
-        .order('receipt_date', { ascending: false });
+        .order('receipt_date', { ascending: false }).order('id'));
 
       if (receiptsError) throw receiptsError;
 
       // Fetch customers
-      const { data: customersData, error: customersError } = await supabase
+      const { data: customersData, error: customersError } = await reportPages(supabase
         .from('customers')
-        .select('*');
+        .select('id,name_english,name_tamil').order('id'));
 
       if (customersError) throw customersError;
 
@@ -142,6 +145,7 @@ export const ReceiptsList = () => {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <ExcelButton title="Receipts" disabled={!filteredReceipts.length} report={() => receiptReport(filteredReceipts, getCustomerName)} />
           {/* Search */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />

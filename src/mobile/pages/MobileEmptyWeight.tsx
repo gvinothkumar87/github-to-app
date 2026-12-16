@@ -1,3 +1,6 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { entryReport } from '@/lib/exports/entryReports';
+import { reportPages } from '@/lib/exports/reportPages';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MobileLayout } from '../components/MobileLayout';
@@ -28,7 +31,7 @@ const MobileEmptyWeight: React.FC = () => {
 
   const fetchPendingEntries = async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    const { data, error } = await reportPages(supabase
       .from('inward_entries')
       .select(`
         *,
@@ -36,7 +39,7 @@ const MobileEmptyWeight: React.FC = () => {
         items!inner(name_english, name_tamil, code, unit)
       `)
       .eq('is_completed', false)
-      .order('serial_no', { ascending: false });
+      .order('serial_no', { ascending: false }).order('id'));
 
     if (error) {
       toast({
@@ -139,6 +142,7 @@ const MobileEmptyWeight: React.FC = () => {
   return (
     <MobileLayout title={language === 'english' ? 'Empty Weight Update' : 'காலி எடை புதுப்பிப்பு'} showBackButton onBack={() => navigate('/purchases')}>
       <div className="space-y-4">
+        <ExcelButton title="Inward entries" disabled={loading || !entries.length} report={() => entryReport(entries, getDisplayName)} />
         {loading ? (
           <div className="text-center py-8 text-muted-foreground">Loading...</div>
         ) : (

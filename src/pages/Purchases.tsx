@@ -1,3 +1,7 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
+import { entryReport } from '@/lib/exports/entryReports';
+import { reportPages } from '@/lib/exports/reportPages';
 import { getLiveReadClient, useLiveRevision } from '@/integrations/powersync/runtime';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -153,7 +157,7 @@ export default function Purchases() {
     tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
     const tenDaysAgoFormatted = tenDaysAgo.toISOString().split('T')[0];
 
-    const { data, error } = await getLiveReadClient()
+    const { data, error } = await reportPages(getLiveReadClient()
       .from('inward_entries')
       .select(`
         *,
@@ -161,7 +165,7 @@ export default function Purchases() {
         items!inner(name_english, name_tamil, code, unit)
       `)
       .gte('entry_date', tenDaysAgoFormatted)
-      .order('serial_no', { ascending: false });
+      .order('serial_no', { ascending: false }).order('id'));
 
     if (error) {
       console.error('Error fetching inward entries:', error);
@@ -178,7 +182,7 @@ export default function Purchases() {
 
   const fetchPendingEntries = async () => {
     setLoading(true);
-    const { data, error } = await getLiveReadClient()
+    const { data, error } = await reportPages(getLiveReadClient()
       .from('inward_entries')
       .select(`
         *,
@@ -186,7 +190,7 @@ export default function Purchases() {
         items!inner(name_english, name_tamil, code, unit)
       `)
       .eq('is_completed', false)
-      .order('serial_no', { ascending: false });
+      .order('serial_no', { ascending: false }).order('id'));
 
     if (error) {
       console.error('Error fetching pending entries:', error);
@@ -203,14 +207,14 @@ export default function Purchases() {
 
   const fetchPurchases = async () => {
     setLoading(true);
-    const { data } = await getLiveReadClient()
+    const { data } = await reportPages(getLiveReadClient()
       .from('purchases')
       .select(`
         *,
         suppliers (name_english, name_tamil),
         items (name_english, name_tamil, unit)
       `)
-      .order('purchase_date', { ascending: false });
+      .order('purchase_date', { ascending: false }).order('id'));
 
     if (data) setPurchases(data as any);
     setLoading(false);
@@ -446,6 +450,8 @@ export default function Purchases() {
           )}
         </div>
 
+        {(activeTab === 'purchase-inward-entries' || activeTab === 'purchase-empty-weight') &&
+          <ExcelButton title="Inward entries" disabled={loading || !entries.length} report={() => entryReport(entries, getDisplayName)} />}
         {/* Inward Entries Tab */}
         {activeTab === 'purchase-inward-entries' && (
           <Card className="shadow-card bg-gradient-card">
@@ -815,6 +821,14 @@ export default function Purchases() {
         {/* Purchase List Tab */}
         {activeTab === 'purchase-list' && (
           <Card className="shadow-card bg-gradient-card">
+            <div className="p-3">
+              <ExcelButton title="Purchase list" disabled={loading || !purchases.length} report={() => ({
+                rows: purchases.map(p => ({ Date: excelDate(p.purchase_date), 'Bill no': p.bill_serial_no,
+                  Supplier: p.suppliers && getDisplayName(p.suppliers), Item: p.items && getDisplayName(p.items),
+                  Mill: p.mill, Quantity: p.quantity, Unit: p.items?.unit, 'Rate (₹)': p.rate, 'Amount (₹)': p.total_amount })),
+                summary: { Records: purchases.length, 'Total (₹)': purchases.reduce((sum,p) => sum+p.total_amount,0) },
+              })} />
+            </div>
             <CardContent className="p-0">
               {loading ? (
                 <div className="flex justify-center p-8">

@@ -1,3 +1,5 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { reportPages } from '@/lib/exports/reportPages';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database, Json } from '@/integrations/supabase/types';
@@ -16,20 +18,24 @@ export function CancelledBillsAudit() {
   const snapshot = object(selected?.snapshot);
   const records = Array.isArray(snapshot.records) ? snapshot.records.map(object) : [];
   useEffect(() => {
-    supabase.from('cancelled_bills').select('*').order('cancelled_at', { ascending: false }).then(({ data, error }) => {
+    reportPages(supabase.from('cancelled_bills').select('*').order('cancelled_at', { ascending: false }).order('id')).then(({ data, error }) => {
       if (error) setError(error.message);
       else setRows(data || []);
       setLoading(false);
     });
   }, []);
+  const filtered = rows.filter(row => `${row.bill_no} ${row.reason}`.toLowerCase().includes(search.toLowerCase()));
   return <div className="space-y-4">
+    <ExcelButton title="Cancelled bills" disabled={!filtered.length} report={() => ({
+      rows: filtered.map(row => ({ 'Bill no': row.bill_no, Type: row.bill_type, 'Cancelled at': new Date(row.cancelled_at).toLocaleString('en-IN'), Reason: row.reason })),
+    })} />
     <p className="text-muted-foreground">Cancelled bills are retained for audit only and excluded from active bills, balances and sales totals.</p>
     <Input aria-label="Search cancelled bills" placeholder="Search bill number or reason" value={search} onChange={e => setSearch(e.target.value)} />
     {loading && <p>Loading cancellation audit…</p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {!loading && !error && rows.length === 0 && <p>No cancelled bills.</p>}
     <Table><TableHeader><TableRow><TableHead>Bill</TableHead><TableHead>Type</TableHead><TableHead>Cancelled at</TableHead><TableHead>Reason</TableHead><TableHead>Audit</TableHead></TableRow></TableHeader>
-      <TableBody>{rows.filter(row => `${row.bill_no} ${row.reason}`.toLowerCase().includes(search.toLowerCase())).map(row => <TableRow key={row.id}>
+      <TableBody>{filtered.map(row => <TableRow key={row.id}>
         <TableCell>{row.bill_no}</TableCell><TableCell>{row.bill_type.replace(/_/g, ' ')}</TableCell>
         <TableCell>{new Date(row.cancelled_at).toLocaleString('en-IN')}</TableCell><TableCell>{row.reason}</TableCell>
         <TableCell><Button variant="outline" size="sm" onClick={() => setSelected(row)}>View audit</Button></TableCell>

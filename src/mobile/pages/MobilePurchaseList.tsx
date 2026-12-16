@@ -1,3 +1,6 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
+import { reportPages } from '@/lib/exports/reportPages';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MobileLayout } from '../components/MobileLayout';
@@ -10,7 +13,7 @@ import type { QueryData } from '@supabase/supabase-js';
 
 const purchaseListQuery = () => supabase
   .from('purchases')
-  .select('id,bill_serial_no,inward_entry_id,purchase_date,quantity,total_amount,suppliers(name_english,name_tamil),items(name_english,name_tamil,unit)')
+  .select('id,bill_serial_no,inward_entry_id,purchase_date,mill,rate,quantity,total_amount,suppliers(name_english,name_tamil),items(name_english,name_tamil,unit)')
   .order('purchase_date', { ascending: false });
 
 const MobilePurchaseList: React.FC = () => {
@@ -27,7 +30,7 @@ const MobilePurchaseList: React.FC = () => {
 
   const fetchPurchases = async () => {
     setLoading(true);
-    const { data, error } = await purchaseListQuery();
+    const { data, error } = await reportPages(purchaseListQuery().order('id'));
 
     if (error) {
       toast({
@@ -44,6 +47,11 @@ const MobilePurchaseList: React.FC = () => {
   return (
     <MobileLayout title={language === 'english' ? 'Purchase List' : 'கொள்முதல் பட்டியல்'} showBackButton onBack={() => navigate('/purchases')}>
       <div className="space-y-4">
+        <ExcelButton title="Purchase list" disabled={loading || !purchases.length} report={() => ({
+          rows: purchases.map(p => ({ Date: excelDate(p.purchase_date), 'Bill no': p.bill_serial_no,
+            Supplier: p.suppliers && getDisplayName(p.suppliers), Item: p.items && getDisplayName(p.items),
+            Mill: p.mill, Quantity: p.quantity, Unit: p.items?.unit, 'Rate (₹)': p.rate, 'Amount (₹)': p.total_amount })),
+        })} />
         {loading ? (
           <div className="text-center py-8 text-muted-foreground">Loading...</div>
         ) : (

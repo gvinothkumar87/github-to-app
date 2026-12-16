@@ -1,3 +1,5 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MobileLayout } from '../components/MobileLayout';
@@ -32,10 +34,10 @@ export const MobileBillsList = () => {
   const [selectedSaleForDelete, setSelectedSaleForDelete] = useState<any>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data: sales, loading: salesLoading, refresh } = useEnhancedOfflineData('offline_sales');
-  const { data: customers } = useEnhancedOfflineData('offline_customers');
-  const { data: items } = useEnhancedOfflineData('offline_items');
-  const { data: outwardEntries } = useEnhancedOfflineData('offline_outward_entries');
+  const { data: sales, loading: salesLoading, refresh } = useEnhancedOfflineData('offline_sales', [], { allReportRows: true });
+  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { allReportRows: true });
+  const { data: items } = useEnhancedOfflineData('offline_items', [], { allReportRows: true });
+  const { data: outwardEntries } = useEnhancedOfflineData('offline_outward_entries', [], { allReportRows: true });
 
   const getCustomerName = (customerId: string) => {
     const customer = customers.find((c: any) => c.id === customerId);
@@ -170,6 +172,13 @@ export const MobileBillsList = () => {
           </CardContent>
         </Card>
 
+        <ExcelButton title="Sales bills" disabled={salesLoading || !filteredSales.length} report={() => ({
+          rows: salesWithDisplayData.map(s => ({
+            'Bill no': s._billNoDisplay, Date: excelDate(s.sale_date), Customer: getCustomerName(s.customer_id),
+            Item: getItemName(s.item_id), 'Lorry no': s.lorry_no || (getOutwardEntry(s.outward_entry_id) as { lorry_no?: string })?.lorry_no,
+            Quantity: s.quantity, 'Rate (₹)': s.rate, 'Amount (₹)': s.total_amount,
+          })),
+        })} />
         {/* Bills List */}
         {filteredSales.length === 0 ? (
           <Card>

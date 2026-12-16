@@ -1,3 +1,5 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getPartyDisplayName } from '@/utils/partyDisplayName';
 import React, { useState, useMemo } from 'react';
@@ -20,9 +22,9 @@ const MobileTransitList: React.FC = () => {
   const navigate = useNavigate();
   const [selectedEntry, setSelectedEntry] = useState<any>(null);
   const [showLoadWeightModal, setShowLoadWeightModal] = useState(false);
-  const { data: outwardEntries, loading, isOnline, refresh, isServicesReady, error, remove } = useEnhancedOfflineData('offline_outward_entries', [], { autoSync: true });
-  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true });
-  const { data: items } = useEnhancedOfflineData('offline_items', [], { autoSync: true });
+  const { data: outwardEntries, loading, isOnline, refresh, isServicesReady, error, remove } = useEnhancedOfflineData('offline_outward_entries', [], { autoSync: true, allReportRows: true });
+  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true, allReportRows: true });
+  const { data: items } = useEnhancedOfflineData('offline_items', [], { autoSync: true, allReportRows: true });
   
   const [customerFilter, setCustomerFilter] = useState('all');
   const [activeTab, setActiveTab] = useState<'pending' | 'completed'>('pending');
@@ -145,6 +147,12 @@ const MobileTransitList: React.FC = () => {
           </Select>
         </div>
 
+        <ExcelButton title="Transit logbook" disabled={loading || !filteredEntries.length} report={() => ({
+          rows: filteredEntries.map((e: any) => ({ Entry: e.serial_no, Date: excelDate(e.entry_date),
+            Customer: getCustomerName(e.customer_id), Item: getItemName(e.item_id), Mill: e.loading_place,
+            'Lorry no': e.lorry_no, 'Empty kg': e.empty_weight, 'Load kg': e.load_weight, 'Net kg': e.net_weight,
+            Status: activeTab })),
+        })} />
         {loading ? (
           <div className="text-center py-8">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>

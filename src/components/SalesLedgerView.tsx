@@ -1,3 +1,6 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
+import { reportPages } from '@/lib/exports/reportPages';
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -15,6 +18,7 @@ interface SalesLedgerEntry {
   item_id: string;
   outward_entry_id: string | null;
   lorry_no?: string | null;
+  loading_place?: string;
   quantity: number;
   rate: number;
   total_amount: number;
@@ -91,8 +95,8 @@ export const SalesLedgerView: React.FC = () => {
   const fetchInitialData = async () => {
     try {
       const [customersResponse, itemsResponse] = await Promise.all([
-        supabase.from('customers').select('*').order('name_english'),
-        supabase.from('items').select('*').order('name_english')
+        reportPages(supabase.from('customers').select('*').order('name_english').order('id')),
+        reportPages(supabase.from('items').select('*').order('name_english').order('id'))
       ]);
 
       if (customersResponse.data) setCustomers(customersResponse.data);
@@ -150,11 +154,12 @@ export const SalesLedgerView: React.FC = () => {
         query = query.lte('sale_date', toDate);
       }
 
-      const { data, error } = await query;
+      const { data, error } = await reportPages(query.order('id'));
 
       if (error) throw error;
       setSalesData(data || []);
     } catch (error) {
+      setSalesData([]);
       console.error('Error fetching sales data:', error);
     } finally {
       setLoading(false);
@@ -190,6 +195,19 @@ export const SalesLedgerView: React.FC = () => {
           <CardTitle>
             {language === 'english' ? 'Sales Ledger' : 'விற்பனை லெட்ஜர்'}
           </CardTitle>
+          <ExcelButton title="Sales ledger" disabled={loading || !salesData.length} report={() => ({
+            rows: salesData.map(s => ({
+              'Entry date': excelDate(s.outward_entries?.entry_date), 'Bill date': excelDate(s.sale_date),
+              'Bill no': s.bill_serial_no, Customer: getCustomerName(s.customers), 'Customer code': s.customers?.code,
+              'Lorry no': s.lorry_no?.trim() || s.outward_entries?.lorry_no, Mill: s.loading_place,
+              Item: getItemName(s.items), 'Item code': s.items?.code, 'Empty kg': s.outward_entries?.empty_weight,
+              'Load kg': s.outward_entries?.load_weight, 'Net kg': s.outward_entries?.net_weight,
+              'Quantity (kg)': s.quantity, 'Rate (₹)': s.rate, 'Amount (₹)': s.total_amount, Status: getStatus(s.outward_entries),
+            })),
+            summary: { From: excelDate(fromDate), To: excelDate(toDate), Records: salesData.length,
+              'Quantity (kg)': salesData.reduce((a,s) => a+s.quantity,0),
+              'Amount (₹)': salesData.reduce((a,s) => a+s.total_amount,0) },
+          })} />
         </CardHeader>
         <CardContent>
           {/* Filters */}

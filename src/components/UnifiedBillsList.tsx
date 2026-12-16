@@ -1,3 +1,6 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
+import { reportPages } from '@/lib/exports/reportPages';
 import { getLiveReadClient, useLiveRevision } from '@/integrations/powersync/runtime';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -101,7 +104,7 @@ export const UnifiedBillsList = ({
       setLoading(true);
 
       // Fetch sales
-      const { data: salesData, error: salesError } = await getLiveReadClient()
+      const { data: salesData, error: salesError } = await reportPages(getLiveReadClient()
         .from('sales')
         .select(`
           *,
@@ -112,35 +115,35 @@ export const UnifiedBillsList = ({
             id, serial_no, lorry_no, driver_mobile, loading_place, empty_weight, load_weight, net_weight, entry_date, remarks, weighment_photo_url, load_weight_photo_url
           )
         `)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
       // Fetch debit notes
-      const { data: debitNotesData, error: debitNotesError } = await getLiveReadClient()
+      const { data: debitNotesData, error: debitNotesError } = await reportPages(getLiveReadClient()
         .from('debit_notes')
         .select(`
           *,
           customers (*)
         `)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
       // Fetch credit notes
-      const { data: creditNotesData, error: creditNotesError } = await getLiveReadClient()
+      const { data: creditNotesData, error: creditNotesError } = await reportPages(getLiveReadClient()
         .from('credit_notes')
         .select(`
           *,
           customers (*)
         `)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
       // Fetch all outward entries (including those without sales)
-      const { data: outwardEntriesData, error: outwardEntriesError } = await getLiveReadClient()
+      const { data: outwardEntriesData, error: outwardEntriesError } = await reportPages(getLiveReadClient()
         .from('outward_entries')
         .select(`
           *,
           customers (*),
           items (id, name_english, name_tamil, code, unit, gst_percentage, hsn_no)
         `)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
       if (salesError) throw salesError;
       if (debitNotesError) throw debitNotesError;
@@ -562,6 +565,12 @@ export const UnifiedBillsList = ({
           </Select>
         </div>
 
+        <ExcelButton title="Active bills" disabled={!filteredBills.length} report={() => ({
+          rows: filteredBills.map(b => ({ Type: getBillTypeLabel(b.type), 'Bill no': b.bill_no,
+            'Entry date': excelDate(b.entry_date), 'Bill date': b.type === 'outward_entry' ? null : excelDate(b.date),
+            Customer: b.customer_name, Item: b.item_name, 'Lorry no': ('lorry_no' in b.data && b.data.lorry_no) || b.outward_entry?.lorry_no,
+            'Quantity (kg)': b.type === 'outward_entry' ? b.amount : null, 'Amount (₹)': b.type === 'outward_entry' ? null : b.amount })),
+        })} />
         {filteredBills.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             {searchTerm || billTypeFilter !== 'all'

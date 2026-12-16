@@ -1,3 +1,6 @@
+import { LedgerBillLink } from '@/components/LedgerBillLink';
+import { ExcelButton } from '@/components/ExcelButton';
+import { combinedReport } from '@/lib/exports/partyLedgerExcel';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from './ui/button';
@@ -5,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from './ui/input';
 import type { PartyRole } from './usePartyRole';
 
-type Statement = {
+export type Statement = {
   customer: string; customer_code: string; supplier: string; supplier_code: string;
   opening: number; closing: number; debit: number; credit: number; count: number;
   rows: {
@@ -64,6 +67,7 @@ export function CombinedPartyLedger({role, id, from = '', to = ''}: {
         <Button variant="outline" onClick={() => {setStart(''); setEnd(''); setOffset(0);}}>All dates</Button>
       </div>
       {error ? <p role="alert">{error}</p> : !statement ? <p role="status">Loading statement…</p> : <>
+        <ExcelButton title="Combined ledger" report={() => combinedReport(role, id, start, end, statement)} />
         <div className="text-sm">
           <p>Customer · {statement.customer} ({statement.customer_code})</p>
           <p>Supplier · {statement.supplier} ({statement.supplier_code})</p>
@@ -78,17 +82,18 @@ export function CombinedPartyLedger({role, id, from = '', to = ''}: {
           <table className="w-full text-left text-sm [&_td]:p-2 [&_th]:p-2">
             <thead className="sticky top-0 bg-muted"><tr>
               <th>Date</th><th>Type</th><th>Details</th><th className="text-right">Debit</th>
-              <th className="text-right">Credit</th><th className="text-right">Balance</th>
+              <th className="text-right">Credit</th><th className="text-right">Balance</th><th>Action</th>
             </tr></thead>
             <tbody>{statement.rows.map(r => <tr key={r.source+r.id} className="border-t">
               <td className="whitespace-nowrap">{r.transaction_date.split('-').reverse().join('/')}</td>
               <td className="capitalize">{r.transaction_type.replace(/_/g,' ')}<div className="text-xs text-muted-foreground">{r.source}</div></td>
-              <td>{r.description || '—'}</td>
+              <td><LedgerBillLink entry={r} /></td>
               <td className="text-right">{r.debit_amount ? money(r.debit_amount) : '—'}</td>
               <td className="text-right">{r.credit_amount ? money(r.credit_amount) : '—'}</td>
               <td className="text-right">{balance(r.balance)}</td>
+              <td><LedgerBillLink entry={r} print /></td>
             </tr>)}
-            {!statement.count && <tr><td colSpan={6}>No transactions in this period.</td></tr>}</tbody>
+            {!statement.count && <tr><td colSpan={7}>No transactions in this period.</td></tr>}</tbody>
           </table>
         </div>
         {statement.count > 50 && <div className="flex items-center justify-between text-sm">

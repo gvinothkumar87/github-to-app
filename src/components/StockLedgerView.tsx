@@ -1,3 +1,6 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
+import { reportPages } from '@/lib/exports/reportPages';
 import { getLiveReadClient, useLiveRevision } from '@/integrations/powersync/runtime';
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,11 +42,11 @@ export function StockLedgerView() {
   }, [selectedItem, selectedMill, liveRevision]);
 
   const fetchItems = async () => {
-    const { data } = await getLiveReadClient()
+    const { data } = await reportPages(getLiveReadClient()
       .from("items")
       .select("*")
       .eq("is_active", true)
-      .order("name_english");
+      .order("name_english").order('id'));
     
     if (data) setItems(data);
     setLoading(false);
@@ -62,13 +65,13 @@ export function StockLedgerView() {
     setOpeningStock(itemData?.opening_stock || 0);
     
     // Get stock ledger entries for selected mill
-    const { data } = await getLiveReadClient()
+    const { data } = await reportPages<import('@/integrations/supabase/types').Tables<'stock_ledger'>>(getLiveReadClient()
       .from("stock_ledger")
       .select("*")
       .eq("item_id", selectedItem)
       .eq("mill", selectedMill)
       .order("transaction_date", { ascending: true })
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: true }).order('id'));
 
     if (data && data.length > 0) {
       setLedgerEntries(data);
@@ -93,6 +96,16 @@ export function StockLedgerView() {
       <Card>
         <CardHeader>
           <CardTitle>Stock Ledger</CardTitle>
+          <ExcelButton title="Stock ledger" disabled={loading || !selectedItem || !selectedMill} report={() => {
+            const item = items.find(i => i.id === selectedItem);
+            return {
+              rows: ledgerEntries.map(e => ({ Date: excelDate(e.transaction_date), Type: e.transaction_type,
+                Description: e.description, Mill: e.mill, Item: getDisplayName(item), Unit: item.unit,
+                In: e.quantity_in, Out: e.quantity_out, Balance: e.running_stock })),
+              summary: { Item: getDisplayName(item), Mill: selectedMill, Unit: item.unit,
+                'Opening stock': openingStock, 'Current stock': currentStock },
+            };
+          }} />
         </CardHeader>
         <CardContent>
           <div className="space-y-4">

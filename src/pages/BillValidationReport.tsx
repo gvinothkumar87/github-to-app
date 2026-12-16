@@ -1,3 +1,6 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
+import { reportPages } from '@/lib/exports/reportPages';
 import { useState, useEffect } from 'react';
 import { PageLayout } from '@/components/PageLayout';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -36,12 +39,12 @@ const BillValidationReport = () => {
   const fetchAndValidateBills = async () => {
     setLoading(true);
     try {
-      const { data: sales, error } = await supabase
+      const { data: sales, error } = await reportPages(supabase
         .from('sales')
         .select('bill_serial_no, sale_date')
         .not('bill_serial_no', 'is', null)
         .not('sale_date', 'is', null)
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: true }).order('id'));
 
       if (error) throw error;
 
@@ -134,7 +137,12 @@ const BillValidationReport = () => {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="flex items-center gap-4 mb-6">
+                <div className="flex flex-wrap items-center gap-4 mb-6">
+                  <ExcelButton title="Bill sequence report" disabled={!totalBills} report={() => ({
+                    rows: issues.map(i => ({ 'Bill number': i.bill_serial_no, 'Sale date': excelDate(i.sale_date),
+                      Issue: language === 'english' ? i.error : i.errorTa })),
+                    summary: { 'Bills checked': totalBills, Issues: issues.length },
+                  })} />
                   <Badge variant="outline" className="text-base py-1 px-3">
                     {language === 'english' ? 'Total Bills Checked: ' : 'மொத்த பில்கள்: '} {totalBills}
                   </Badge>

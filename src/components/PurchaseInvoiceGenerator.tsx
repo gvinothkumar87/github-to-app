@@ -38,6 +38,8 @@ export const PurchaseInvoiceGenerator = ({ purchase, inwardEntry, supplier, item
               items(*)
             `)
             .eq('bill_serial_no', purchase.bill_serial_no)
+            .eq('supplier_id', purchase.supplier_id)
+            .eq('purchase_date', purchase.purchase_date)
             .order('created_at');
 
           if (error) throw error;
@@ -53,7 +55,7 @@ export const PurchaseInvoiceGenerator = ({ purchase, inwardEntry, supplier, item
     };
 
     fetchAllPurchasesForBill();
-  }, [purchase.bill_serial_no]);
+  }, [purchase.bill_serial_no, purchase.supplier_id, purchase.purchase_date]);
 
   useEffect(() => {
     const fetchCompanySettings = async () => {

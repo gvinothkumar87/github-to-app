@@ -1,3 +1,5 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -12,10 +14,10 @@ import { Plus, FileText, User, Package, Truck, IndianRupee, Wifi, WifiOff } from
 const MobileSalesList: React.FC = () => {
   const { language, getDisplayName } = useLanguage();
   const navigate = useNavigate();
-  const { data: sales, loading, isOnline, isServicesReady, error } = useEnhancedOfflineData('offline_sales');
-  const { data: customers } = useEnhancedOfflineData('offline_customers');
-  const { data: items } = useEnhancedOfflineData('offline_items');
-  const { data: outwardEntries } = useEnhancedOfflineData('offline_outward_entries');
+  const { data: sales, loading, isOnline, isServicesReady, error } = useEnhancedOfflineData('offline_sales', [], { allReportRows: true });
+  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { allReportRows: true });
+  const { data: items } = useEnhancedOfflineData('offline_items', [], { allReportRows: true });
+  const { data: outwardEntries } = useEnhancedOfflineData('offline_outward_entries', [], { allReportRows: true });
 
   const getCustomerName = (customerId: string) => {
     const customer = customers.find((c: any) => c.id === customerId) as any;
@@ -58,6 +60,12 @@ const MobileSalesList: React.FC = () => {
           </div>
         </div>
 
+        <ExcelButton title="Sales list" disabled={loading || !sales.length} report={() => ({
+          rows: sales.map((s: any) => ({ Date: excelDate(s.sale_date), 'Bill no': s.bill_serial_no,
+            Customer: getCustomerName(s.customer_id), Item: getItemName(s.item_id),
+            'Lorry no': s.lorry_no || getOutwardEntry(s.outward_entry_id)?.lorry_no, Mill: s.loading_place,
+            Quantity: s.quantity, 'Rate (₹)': s.rate, 'Amount (₹)': s.total_amount })),
+        })} />
         {loading ? (
           <div className="text-center py-8">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>

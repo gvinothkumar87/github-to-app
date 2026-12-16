@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { saveWorkbook } from './reportExcel';
 import { format } from 'date-fns';
 
 interface Sale {
@@ -167,7 +168,7 @@ export const calculateGSTSummary = (options: GSTExcelOptions): GSTSummary => {
   };
 };
 
-export const exportGSTExcel = (options: GSTExcelOptions): { success: boolean; message: string } => {
+export const exportGSTExcel = async (options: GSTExcelOptions): Promise<{ success: boolean; message: string }> => {
   const { sales, debitNotes = [], creditNotes = [], customers, items, startDate, endDate, excludeDSeries = true } = options;
 
   // Filter sales
@@ -395,7 +396,7 @@ export const exportGSTExcel = (options: GSTExcelOptions): { success: boolean; me
 
   // Generate file
   const fileName = `GST-Report-${startDate}-to-${endDate}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  await saveWorkbook(wb, fileName);
 
   return {
     success: true,

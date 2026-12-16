@@ -7,8 +7,11 @@ import { useMobileServices } from '../providers/MobileServiceProvider';
 import { ONLINE_ONLY } from '../config';
 import { supabase } from '@/integrations/supabase/client';
 import { isActiveParty } from '@/utils/partyStatus';
+import { reportPages } from '@/lib/exports/reportPages';
 
 interface OfflineDataOptions {
+  enabled?: boolean;
+  allReportRows?: boolean;
   autoSync?: boolean;
   fallbackData?: any[];
 }
@@ -35,16 +38,18 @@ export function useEnhancedOfflineData<T>(
   };
 
   const loadData = async () => {
+    if (options.enabled === false) return;
     // In online-only mode we always fetch from Supabase
     if (ONLINE_ONLY || hasLocalReads(liveTable)) {
       try {
         setLoading(true);
         setError(null);
         const normalizedTable = normalizeTableName(table);
-        const result = await getLiveReadClient(liveTable)
+        const query = getLiveReadClient(liveTable)
           .from(normalizedTable as any)
           .select('*')
           .order('created_at', { ascending: false });
+        const result = options.allReportRows ? await reportPages<T>(query.order('id')) : await query;
         if (result.error) throw result.error;
         setData((result.data || []) as T[]);
       } catch (err) {
@@ -322,14 +327,14 @@ export function useEnhancedOfflineData<T>(
     return () => {
       window.removeEventListener('offline-data-updated', handler as EventListener);
     };
-  }, [isReady]);
+  }, [isReady, options.enabled]);
 
   // Load data when services are ready or dependencies change
   useEffect(() => {
     if (isReady) {
       loadData();
     }
-  }, [isReady, liveRevision, ...dependencies]);
+  }, [isReady, liveRevision, options.enabled, ...dependencies]);
 
   // Data validation and type conversion helper
   function validateAndConvertData(data: any): any {

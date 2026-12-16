@@ -1,3 +1,5 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
 import React, { useState, useEffect } from 'react';
 import { MobileLayout } from '../components/MobileLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,11 +23,20 @@ const MobileReports: React.FC = () => {
   const [locationId, setLocationId] = useState<string>('all');
   const { locations } = useLocations();
 
-  const { data: sales, loading: salesLoading, isServicesReady } = useEnhancedOfflineData('offline_sales');
-  const { data: customers } = useEnhancedOfflineData('offline_customers');
-  const { data: items } = useEnhancedOfflineData('offline_items');
+  const options = { allReportRows: true };
+  const salesReport = useEnhancedOfflineData('offline_sales', [], options);
+  const receiptReport = useEnhancedOfflineData('offline_receipts', [], { ...options, enabled: selectedReport === 'receipt-summary' });
+  const transitReport = useEnhancedOfflineData('offline_outward_entries', [], { ...options, enabled: selectedReport === 'transit-summary' });
+  const { data: sales } = salesReport;
+  const { data: customers } = useEnhancedOfflineData<{ id: string; name_english: string }>('offline_customers', [], options);
+  const { data: items } = useEnhancedOfflineData<{ id: string; name_english: string }>('offline_items', [], options);
+  const source = selectedReport === 'receipt-summary' ? receiptReport :
+    selectedReport === 'transit-summary' ? transitReport : salesReport;
 
   const [reportData, setReportData] = useState<any>(null);
+  useEffect(() => {
+    setReportData(null);
+  }, [selectedReport, startDate, endDate, customerId, itemId, locationId]);
 
   const reportTypes = [
     { value: 'sales-summary', label: 'Sales Summary', icon: TrendingUp },
@@ -41,6 +52,10 @@ const MobileReports: React.FC = () => {
       return;
     }
 
+    if (source.error || !startDate || !endDate || startDate > endDate) {
+      toast({ title: 'Cannot generate report', description: source.error || 'Check the date range.', variant: 'destructive' });
+      return;
+    }
     const filteredSales = (sales || []).filter((sale: any) => {
       const saleDate = new Date(sale.sale_date);
       const start = new Date(startDate);
@@ -55,6 +70,21 @@ const MobileReports: React.FC = () => {
     }) || [];
 
     switch (selectedReport) {
+      case 'receipt-summary': {
+        const rows = receiptReport.data.filter((r: any) => r.receipt_date >= startDate && r.receipt_date <= endDate &&
+          (customerId === 'all' || r.customer_id === customerId));
+        setReportData({type: 'Receipt Summary', period: `${startDate} to ${endDate}`, items: rows,
+          totalAmount: rows.reduce<number>((sum,r: any) => sum + Number(r.amount),0)});
+        break;
+      }
+      case 'transit-summary': {
+        const rows = transitReport.data.filter((r: any) => r.entry_date >= startDate && r.entry_date <= endDate &&
+          (customerId === 'all' || r.customer_id === customerId) && (itemId === 'all' || r.item_id === itemId) &&
+          (locationId === 'all' || r.loading_place === locationId));
+        setReportData({type: 'Transit Summary', period: `${startDate} to ${endDate}`, items: rows,
+          totalQuantity: rows.reduce<number>((sum,r: any) => sum + Number(r.net_weight || 0),0)});
+        break;
+      }
       case 'sales-summary':
         const totalSales = filteredSales.reduce((sum: number, sale: any) => sum + (Number(sale.total_amount) || 0), 0);
         const totalQuantity = filteredSales.reduce((sum: number, sale: any) => sum + (Number(sale.quantity) || 0), 0);
@@ -141,6 +171,31 @@ const MobileReports: React.FC = () => {
     toast({ title: 'Report generated', description: 'Report generated successfully' });
   };
 
+  const excelReport = () => {
+    const names = new Map(customers.map(c => [c.id, c.name_english]));
+    const products = new Map(items.map(i => [i.id, i.name_english]));
+    const rows = reportData.items.map((r: any) => {
+      switch (selectedReport) {
+        case 'receipt-summary':
+          return { Date: excelDate(r.receipt_date), Receipt: r.receipt_no, Customer: names.get(r.customer_id),
+            Method: r.payment_method, Remarks: r.remarks, 'Amount (₹)': r.amount };
+        case 'transit-summary':
+          return { Date: excelDate(r.entry_date), Entry: r.serial_no, Customer: names.get(r.customer_id),
+            Item: products.get(r.item_id), Mill: r.loading_place, 'Lorry no': r.lorry_no,
+            'Empty kg': r.empty_weight, 'Load kg': r.load_weight, 'Net kg': r.net_weight };
+        case 'sales-summary':
+          return { Date: excelDate(r.sale_date), Bill: r.bill_serial_no, Customer: names.get(r.customer_id),
+            Item: products.get(r.item_id), Mill: r.loading_place, 'Lorry no': r.lorry_no,
+            'Quantity (kg)': r.quantity, 'Rate (₹)': r.rate, 'Amount (₹)': r.total_amount };
+        default:
+          return { [selectedReport === 'customer-summary' ? 'Customer' : 'Item']: r.customerName || r.itemName,
+            Sales: r.salesCount, 'Quantity (kg)': r.totalQuantity, 'Amount (₹)': r.totalAmount };
+      }
+    });
+    return { rows, summary: { Period: reportData.period, Records: rows.length, 'Quantity (kg)': reportData.totalQuantity,
+      'Amount (₹)': reportData.totalAmount, 'Average sale (₹)': reportData.averagePerSale } };
+  };
+
   const exportReport = () => {
     if (!reportData) {
       toast({ title: 'Error', description: 'Please generate a report first', variant: 'destructive' });
@@ -161,24 +216,24 @@ const MobileReports: React.FC = () => {
     toast({ title: 'Report exported', description: 'Report exported successfully' });
   };
 
-  const handleExportGSTExcel = () => {
-    const result = exportGSTExcel({
+  const handleExportGSTExcel = async () => {
+    const result = await exportGSTExcel({
       sales: sales as any[] || [],
       customers: customers as any[] || [],
       items: items as any[] || [],
       startDate,
       endDate,
       excludeDSeries: true
-    });
+    }).catch(() => ({ success: false, message: 'Could not save the GST report.' }));
 
     if (result.success) {
       toast({ title: 'GST Report Exported', description: result.message });
     } else {
-      toast({ title: 'No Data', description: result.message, variant: 'destructive' });
+      toast({ title: 'GST export unavailable', description: result.message, variant: 'destructive' });
     }
   };
 
-  if (salesLoading) {
+  if (source.loading) {
     return (
       <MobileLayout title="Reports">
         <div className="py-10 text-center text-muted-foreground">Loading reports...</div>
@@ -254,7 +309,7 @@ const MobileReports: React.FC = () => {
               </Select>
             </div>
 
-            <div>
+            <div hidden={selectedReport === 'receipt-summary'}>
               <Label htmlFor="item">Item (Optional)</Label>
               <Select value={itemId} onValueChange={setItemId}>
                 <SelectTrigger>
@@ -271,7 +326,7 @@ const MobileReports: React.FC = () => {
               </Select>
             </div>
 
-            <div>
+            <div hidden={selectedReport === 'receipt-summary'}>
               <Label htmlFor="location">Company / Location (Optional)</Label>
               <Select value={locationId} onValueChange={setLocationId}>
                 <SelectTrigger>
@@ -296,10 +351,11 @@ const MobileReports: React.FC = () => {
               {reportData && (
                 <Button onClick={exportReport} variant="outline">
                   <Download className="h-4 w-4 mr-2" />
-                  Export
+                  JSON
                 </Button>
               )}
-              <Button onClick={handleExportGSTExcel} variant="secondary">
+              {reportData && <ExcelButton title={reportData.type} report={excelReport} />}
+              <Button onClick={handleExportGSTExcel} variant="secondary" disabled={salesReport.loading || !!salesReport.error}>
                 <FileSpreadsheet className="h-4 w-4 mr-2" />
                 GST Excel
               </Button>
@@ -315,6 +371,8 @@ const MobileReports: React.FC = () => {
               <CardDescription>Period: {reportData.period}</CardDescription>
             </CardHeader>
             <CardContent>
+              {selectedReport === 'receipt-summary' && <p>{reportData.items.length} receipts · ₹{reportData.totalAmount.toLocaleString('en-IN')}</p>}
+              {selectedReport === 'transit-summary' && <p>{reportData.items.length} outward entries · {reportData.totalQuantity.toLocaleString('en-IN')} kg</p>}
               {selectedReport === 'sales-summary' && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">

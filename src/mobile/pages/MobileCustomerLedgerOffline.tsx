@@ -1,3 +1,6 @@
+import { LedgerBillLink } from '@/components/LedgerBillLink';
+import { ExcelButton } from '@/components/ExcelButton';
+import { ledgerReport } from '@/lib/exports/partyLedgerExcel';
 import React, { useState, useEffect } from 'react';
 import { CombinedPartyLedger } from '@/components/CombinedPartyLedger';
 import { useNavigate } from 'react-router-dom';
@@ -11,6 +14,10 @@ import { format } from 'date-fns';
 import { useEnhancedOfflineData } from '../hooks/useEnhancedOfflineData';
 import { OfflineStatusBanner } from '../components/OfflineStatusBanner';
 import { databaseService } from '../services/database.service';
+import { ONLINE_ONLY } from '../config';
+import { reportPages } from '@/lib/exports/reportPages';
+import { supabase } from '@/integrations/supabase/client';
+import { combinedLedgerDetails } from '@/services/combinedLedgerDetails';
 
 interface CustomerLedgerEntry {
   id: string;
@@ -28,6 +35,14 @@ interface CustomerLedgerEntry {
   updated_at: string;
 }
 
+async function onlineDetails(rows: CustomerLedgerEntry[]) {
+  const result = [];
+  for (let n = 0; n < rows.length; n += 50) {
+    result.push(...await combinedLedgerDetails(rows.slice(n,n+50).map(row => ({ ...row, source: 'Customer' }))));
+  }
+  return result;
+}
+
 const MobileCustomerLedgerOffline: React.FC = () => {
   const navigate = useNavigate();
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
@@ -38,7 +53,7 @@ const MobileCustomerLedgerOffline: React.FC = () => {
   const [customerBalance, setCustomerBalance] = useState<number>(0);
   const [showFilters, setShowFilters] = useState(false);
 
-  const { data: customers, isOnline, isServicesReady, error } = useEnhancedOfflineData('offline_customers');
+  const { data: customers, isOnline, isServicesReady, error } = useEnhancedOfflineData('offline_customers', [], { allReportRows: true });
 
   useEffect(() => {
     if (selectedCustomerId && isServicesReady) {
@@ -51,7 +66,11 @@ const MobileCustomerLedgerOffline: React.FC = () => {
 
     setLoading(true);
     try {
-      const allEntries = await databaseService.findAll('customer_ledger');
+      const result = ONLINE_ONLY ? await reportPages(supabase.from('customer_ledger')
+        .select('*').eq('customer_id',selectedCustomerId).order('transaction_date').order('created_at').order('id'))
+        : { data: await databaseService.findAll('customer_ledger'), error: null };
+      if (result.error) throw result.error;
+      const allEntries = result.data;
       
       let filteredEntries = allEntries.filter((entry: any) => entry.customer_id === selectedCustomerId);
       
@@ -86,7 +105,7 @@ const MobileCustomerLedgerOffline: React.FC = () => {
       filteredEntries.sort((a: any, b: any) => new Date(a.transaction_date).getTime() - new Date(b.transaction_date).getTime());
       
       // Fetch bill numbers and details for each entry
-      const entriesWithBillNo = await Promise.all(filteredEntries.map(async (entry: any) => {
+      const entriesWithBillNo = ONLINE_ONLY ? await onlineDetails(filteredEntries) : await Promise.all(filteredEntries.map(async (entry: any) => {
         let billNo = '';
         let quantity: number | null = null;
         let rate: number | null = null;
@@ -126,7 +145,7 @@ const MobileCustomerLedgerOffline: React.FC = () => {
         }
 
         const description = entry.description 
-          ? (billNo ? `${entry.description} - Bill: ${billNo}` : entry.description)
+          ? (billNo ? `$<LedgerBillLink entry={entry} /> - Bill: ${billNo}` : entry.description)
           : (billNo ? `Bill: ${billNo}` : '');
 
         return { ...entry, description, billNo, quantity, rate, fullData };
@@ -148,6 +167,7 @@ const MobileCustomerLedgerOffline: React.FC = () => {
       setCustomerBalance(runningBalance);
       
     } catch (error) {
+      setLedgerEntries([]);
       console.error('Error fetching ledger entries:', error);
     } finally {
       setLoading(false);
@@ -308,6 +328,8 @@ const MobileCustomerLedgerOffline: React.FC = () => {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Transaction History</CardTitle>
+                <ExcelButton title="Customer ledger" disabled={loading || !ledgerEntries.length}
+                  report={() => ledgerReport(ledgerEntries, (selectedCustomer as {name_english: string}).name_english, 0, dateFrom, dateTo)} />
               </CardHeader>
               <CardContent className="p-0">
                 {loading ? (

@@ -1,3 +1,5 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { receiptReport } from '@/lib/exports/entryReports';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MobileLayout } from '../components/MobileLayout';
@@ -17,8 +19,8 @@ export const MobileReceiptList = () => {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
 
-  const { data: receipts, loading: receiptsLoading, remove } = useEnhancedOfflineData('offline_receipts');
-  const { data: customers } = useEnhancedOfflineData('offline_customers');
+  const { data: receipts, loading: receiptsLoading, remove } = useEnhancedOfflineData<import('@/types').Receipt>('offline_receipts', [], { allReportRows: true });
+  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { allReportRows: true });
 
   const getCustomerName = (customerId: string) => {
     const customer = customers.find((c: any) => c.id === customerId);
@@ -83,6 +85,7 @@ export const MobileReceiptList = () => {
       <OfflineStatusBanner isOnline={true} isServicesReady={true} />
       
       <div className="space-y-4">
+        <ExcelButton title="Receipts" disabled={!filteredReceipts.length} report={() => receiptReport(filteredReceipts, getCustomerName)} />
         {/* Search */}
         <Card>
           <CardContent className="p-4">

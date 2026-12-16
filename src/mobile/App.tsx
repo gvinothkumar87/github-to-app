@@ -1,3 +1,4 @@
+import { LedgerBillPreview } from '@/components/LedgerBillPreview';
 import React from 'react';
 import { HashRouter as Router, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -57,6 +58,7 @@ const MobileApp: React.FC = () => {
           <MobileServiceProvider>
             <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <Routes>
+              <Route path="/ledger-bill/:source/:id" element={<LedgerBillPreview />} />
               <Route path="/auth" element={<MobileAuth />} />
               <Route path="/" element={
                 <MobileProtectedRoute>

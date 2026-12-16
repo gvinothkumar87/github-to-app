@@ -101,6 +101,8 @@ export const InvoiceGenerator = ({ sale, outwardEntry, customer, shipToAddress, 
               customer_ship_addresses(*)
             `)
             .eq('bill_serial_no', sale.bill_serial_no)
+            .eq('customer_id', sale.customer_id)
+            .eq('sale_date', sale.sale_date)
             .order('created_at');
 
           if (error) throw error;
@@ -123,7 +125,7 @@ export const InvoiceGenerator = ({ sale, outwardEntry, customer, shipToAddress, 
     };
 
     fetchAllSalesForBill();
-  }, [sale.bill_serial_no, sale.id, shipToAddress]);
+  }, [sale.bill_serial_no, sale.customer_id, sale.sale_date, sale.id, shipToAddress]);
 
   useEffect(() => {
     const fetchCompanySettings = async () => {

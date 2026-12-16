@@ -1,3 +1,4 @@
+import { LedgerBillPreview } from '@/components/LedgerBillPreview';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -38,6 +39,7 @@ const App = () => (
         <AuthProvider>
           <LanguageProvider>
             <Routes>
+              <Route path="/ledger-bill/:source/:id" element={<LedgerBillPreview />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/auth/google-callback" element={<GoogleDriveCallback />} />
               <Route path="/bills" element={

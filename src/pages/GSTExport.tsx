@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { reportPages } from '@/lib/exports/reportPages';
 import { PageLayout } from '@/components/PageLayout';
 import { FileSpreadsheet, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -87,11 +88,11 @@ const GSTExport = () => {
     try {
       // Fetch all required data
       const [salesRes, debitNotesRes, creditNotesRes, customersRes, itemsRes] = await Promise.all([
-        supabase.from('sales').select('*'),
-        supabase.from('debit_notes').select('*'),
-        supabase.from('credit_notes').select('*'),
-        supabase.from('customers').select('id, name_english, gstin'),
-        supabase.from('items').select('id, name_english, hsn_no, unit_weight, gst_percentage')
+        reportPages(supabase.from('sales').select('*').order('id')),
+        reportPages(supabase.from('debit_notes').select('*').order('id')),
+        reportPages(supabase.from('credit_notes').select('*').order('id')),
+        reportPages(supabase.from('customers').select('id, name_english, gstin').order('id')),
+        reportPages(supabase.from('items').select('id, name_english, hsn_no, unit_weight, gst_percentage').order('id'))
       ]);
 
       if (salesRes.error) throw salesRes.error;
@@ -288,11 +289,11 @@ const GSTExport = () => {
     try {
       // Fetch all required data
       const [salesRes, debitNotesRes, creditNotesRes, customersRes, itemsRes] = await Promise.all([
-        supabase.from('sales').select('*'),
-        supabase.from('debit_notes').select('*'),
-        supabase.from('credit_notes').select('*'),
-        supabase.from('customers').select('id, name_english, gstin'),
-        supabase.from('items').select('id, name_english, hsn_no, unit_weight, gst_percentage')
+        reportPages(supabase.from('sales').select('*').order('id')),
+        reportPages(supabase.from('debit_notes').select('*').order('id')),
+        reportPages(supabase.from('credit_notes').select('*').order('id')),
+        reportPages(supabase.from('customers').select('id, name_english, gstin').order('id')),
+        reportPages(supabase.from('items').select('id, name_english, hsn_no, unit_weight, gst_percentage').order('id'))
       ]);
 
       if (salesRes.error) throw salesRes.error;
@@ -326,7 +327,7 @@ const GSTExport = () => {
         return true;
       });
 
-      const result = exportGSTExcel({
+      const result = await exportGSTExcel({
         sales: filteredSales,
         debitNotes: filteredDebitNotes,
         creditNotes: filteredCreditNotes,

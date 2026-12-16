@@ -1,3 +1,6 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { entryReport } from '@/lib/exports/entryReports';
+import { reportPages } from '@/lib/exports/reportPages';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MobileLayout } from '../components/MobileLayout';
@@ -27,7 +30,7 @@ const MobileInwardEntries: React.FC = () => {
     tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
     const tenDaysAgoFormatted = tenDaysAgo.toISOString().split('T')[0];
 
-    const { data, error } = await supabase
+    const { data, error } = await reportPages(supabase
       .from('inward_entries')
       .select(`
         *,
@@ -35,7 +38,7 @@ const MobileInwardEntries: React.FC = () => {
         items!inner(name_english, name_tamil, code, unit)
       `)
       .gte('entry_date', tenDaysAgoFormatted)
-      .order('serial_no', { ascending: false });
+      .order('serial_no', { ascending: false }).order('id'));
 
     if (error) {
       console.error('Error fetching inward entries:', error);
@@ -61,6 +64,7 @@ const MobileInwardEntries: React.FC = () => {
           </Button>
         </div>
 
+        <ExcelButton title="Inward entries" disabled={loading || !entries.length} report={() => entryReport(entries, getDisplayName)} />
         {loading ? (
            <div className="text-center py-8 text-muted-foreground">Loading...</div>
         ) : (

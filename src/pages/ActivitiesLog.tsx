@@ -1,3 +1,6 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
+import { reportPages } from '@/lib/exports/reportPages';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { PageLayout } from '@/components/PageLayout';
@@ -58,7 +61,8 @@ export default function ActivitiesLog() {
           query = query.eq('loading_place', millFilter);
         }
 
-        const { data: salesData, error: salesError } = await query;
+        const { data: salesData, error: salesError } = await reportPages(query.order('id'));
+        if (salesError) throw salesError;
         if (!salesError && salesData) {
           salesData.forEach(sale => {
             const isTransit = !!sale.outward_entry_id;
@@ -92,7 +96,8 @@ export default function ActivitiesLog() {
           query = query.eq('loading_place', millFilter);
         }
 
-        const { data: outwardData, error: outwardError } = await query;
+        const { data: outwardData, error: outwardError } = await reportPages(query.order('id'));
+        if (outwardError) throw outwardError;
         if (!outwardError && outwardData) {
           outwardData.forEach(entry => {
             allActivities.push({
@@ -119,7 +124,8 @@ export default function ActivitiesLog() {
           .lte('purchase_date', toDate);
 
         if (millFilter !== 'all') query = query.eq('mill', millFilter);
-        const { data: purchaseData, error: purchaseError } = await query;
+        const { data: purchaseData, error: purchaseError } = await reportPages(query.order('id'));
+        if (purchaseError) throw purchaseError;
         if (!purchaseError && purchaseData) {
           purchaseData.forEach(purchase => {
             allActivities.push({
@@ -145,7 +151,8 @@ export default function ActivitiesLog() {
           .gte('receipt_date', fromDate)
           .lte('receipt_date', toDate);
 
-        const { data: receiptData, error: receiptError } = await query;
+        const { data: receiptData, error: receiptError } = await reportPages(query.order('id'));
+        if (receiptError) throw receiptError;
         if (!receiptError && receiptData) {
           receiptData.forEach(receipt => {
             allActivities.push({
@@ -171,7 +178,8 @@ export default function ActivitiesLog() {
           .gte('note_date', fromDate)
           .lte('note_date', toDate);
 
-        const { data: creditNoteData, error: creditNoteError } = await query;
+        const { data: creditNoteData, error: creditNoteError } = await reportPages(query.order('id'));
+        if (creditNoteError) throw creditNoteError;
         if (!creditNoteError && creditNoteData) {
           creditNoteData.forEach(note => {
             if (millFilter !== 'all' && note.mill !== millFilter) return;
@@ -199,7 +207,8 @@ export default function ActivitiesLog() {
           .gte('note_date', fromDate)
           .lte('note_date', toDate);
 
-        const { data: debitNoteData, error: debitNoteError } = await query;
+        const { data: debitNoteData, error: debitNoteError } = await reportPages(query.order('id'));
+        if (debitNoteError) throw debitNoteError;
         if (!debitNoteError && debitNoteData) {
           debitNoteData.forEach(note => {
              if (millFilter !== 'all' && note.mill !== millFilter) return;
@@ -224,6 +233,7 @@ export default function ActivitiesLog() {
 
       setActivities(allActivities);
     } catch (error) {
+      setActivities([]);
       console.error('Error fetching activities:', error);
     } finally {
       setLoading(false);
@@ -272,6 +282,15 @@ export default function ActivitiesLog() {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            <div className="mb-3">
+              <ExcelButton title="Activities log" disabled={loading || !activities.length} report={() => ({
+                rows: activities.map(a => ({ Date: excelDate(a.date), Type: getActivityTypeLabel(a.type),
+                  Reference: a.reference_no, Party: a.party_name, Details: a.details, Mill: a.location,
+                  'Quantity (kg)': a.type === 'outward' ? a.raw_data.net_weight : null,
+                  'Amount (₹)': a.type === 'outward' ? null : a.raw_data.total_amount ?? a.raw_data.amount })),
+                summary: { From: excelDate(fromDate), To: excelDate(toDate), Mill: millFilter, Type: typeFilter, Entries: activities.length },
+              })} />
+            </div>
             {/* Filters */}
             <div className="flex flex-col md:flex-row gap-4 mb-6 p-4 bg-muted/50 rounded-lg">
               <div className="flex-1 space-y-2">

@@ -1,3 +1,5 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
@@ -8,8 +10,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, Filter, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import { useEnhancedOfflineData } from '../hooks/useEnhancedOfflineData';
-import { databaseService } from '../services/database.service';
-import type { Customer, Item } from '@/types';
+import type { Customer, Item, OutwardEntry } from '@/types';
 
 interface SalesLedgerEntry {
   id: string;
@@ -45,37 +46,24 @@ const MobileSalesLedgerOffline: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
 
-  const { data: customers, isServicesReady } = useEnhancedOfflineData<Customer>('customers');
-  const { data: items } = useEnhancedOfflineData<Item>('items');
+  const options = { allReportRows: true };
+  const { data: customers, isServicesReady } = useEnhancedOfflineData<Customer>('customers', [], options);
+  const { data: items } = useEnhancedOfflineData<Item>('items', [], options);
+  const { data: allSales, loading: fetchingSales } = useEnhancedOfflineData<SalesLedgerEntry>('sales', [], options);
+  const { data: allOutwardEntries } = useEnhancedOfflineData<OutwardEntry>('outward_entries', [], options);
 
   useEffect(() => {
     if (isServicesReady) {
       fetchSalesData();
     }
-  }, [isServicesReady, selectedCustomerId, selectedItemId, fromDate, toDate]);
+  }, [isServicesReady, selectedCustomerId, selectedItemId, fromDate, toDate, allSales, allOutwardEntries, customers, items]);
 
   const fetchSalesData = async () => {
     setLoading(true);
     try {
-      // Get all sales data
-      const allSales = isServicesReady 
-        ? await databaseService.findAll('sales')
-        : [];
-      
-      // Get customers and items data for joining
-      const allCustomers = isServicesReady
-        ? await databaseService.findAll('customers')
-        : customers;
-      const allItems = isServicesReady
-        ? await databaseService.findAll('items')
-        : items;
-      const allOutwardEntries = isServicesReady
-        ? await databaseService.findAll('outward_entries')
-        : [];
-
       // Create lookup maps for efficient joining
-      const customerMap = new Map(allCustomers.map(c => [c.id, c]));
-      const itemMap = new Map(allItems.map(i => [i.id, i]));
+      const customerMap = new Map(customers.map(c => [c.id, c]));
+      const itemMap = new Map(items.map(i => [i.id, i]));
       const outwardMap = new Map(allOutwardEntries.map(o => [o.id, o]));
 
       // Join the data
@@ -267,6 +255,15 @@ const MobileSalesLedgerOffline: React.FC = () => {
           </Card>
         </div>
 
+        <div className="mb-3">
+          <ExcelButton title="Sales ledger" disabled={loading || fetchingSales || !salesData.length} report={() => ({
+            rows: salesData.map(s => ({ Date: excelDate(s.sale_date), 'Bill no': s.bill_serial_no,
+              Customer: s.customer_name_english, 'Customer code': s.customer_code, Item: s.item_name_english,
+              'Lorry no': s.lorry_no, 'Empty kg': s.empty_weight, 'Load kg': s.load_weight, 'Net kg': s.net_weight,
+              'Quantity (kg)': s.quantity, 'Rate (₹)': s.rate, 'Amount (₹)': s.total_amount, Status: getStatus(s) })),
+            summary: { Records: salesData.length, 'Total kg': totalQuantity, 'Amount (₹)': totalAmount },
+          })} />
+        </div>
         {/* Sales List */}
         <Card>
           <CardContent className="p-0">

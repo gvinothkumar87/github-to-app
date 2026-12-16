@@ -24,11 +24,14 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Customer, Item, OutwardEntry, Sale } from '@/types';
-import { Plus, Edit, Truck, Scale, CalendarIcon, Download, FileText, FileSpreadsheet, Trash2 } from 'lucide-react';
+import { Plus, Edit, Truck, Scale, CalendarIcon, Download, FileText, Trash2 } from 'lucide-react';
 import { Input } from './ui/input';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
-import * as XLSX from 'xlsx';
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
+import { entryReport } from '@/lib/exports/entryReports';
+import { reportPages } from '@/lib/exports/reportPages';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { useLocations } from '@/hooks/useLocations';
@@ -136,7 +139,7 @@ export const TransitLogbook = () => {
     tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
     const tenDaysAgoFormatted = tenDaysAgo.toISOString().split('T')[0];
 
-    const { data, error } = await getLiveReadClient()
+    const { data, error } = await reportPages(getLiveReadClient()
       .from('outward_entries')
       .select(`
         *,
@@ -144,7 +147,7 @@ export const TransitLogbook = () => {
         items!inner(name_english, name_tamil, code, unit, unit_weight, gst_percentage)
       `)
       .gte('entry_date', tenDaysAgoFormatted)
-      .order('serial_no', { ascending: false });
+      .order('serial_no', { ascending: false }).order('id'));
 
     if (error) {
       console.error('Error fetching entries:', error);
@@ -162,7 +165,7 @@ export const TransitLogbook = () => {
   // Separate function to fetch only pending load weight entries
   const fetchPendingEntries = async () => {
     setLoading(true);
-    const { data, error } = await getLiveReadClient()
+    const { data, error } = await reportPages(getLiveReadClient()
       .from('outward_entries')
       .select(`
         *,
@@ -170,7 +173,7 @@ export const TransitLogbook = () => {
         items!inner(name_english, name_tamil, code, unit, unit_weight, gst_percentage)
       `)
       .eq('is_completed', false)
-      .order('serial_no', { ascending: false });
+      .order('serial_no', { ascending: false }).order('id'));
 
     if (error) {
       console.error('Error fetching pending entries:', error);
@@ -238,7 +241,7 @@ export const TransitLogbook = () => {
         query = query.eq('loading_place', selectedLocation);
       }
 
-      const { data, error } = await query.order('sale_date', { ascending: false });
+      const { data, error } = await reportPages(query.order('sale_date', { ascending: false }).order('id'));
 
       if (error) {
         console.error('Error fetching report data:', error);
@@ -415,40 +418,30 @@ export const TransitLogbook = () => {
     }
   };
 
-  const downloadExcel = () => {
-    const worksheet = XLSX.utils.json_to_sheet(
-      reportEntries.map(entry => {
+  const salesExcel = () => ({
+      rows: reportEntries.map(entry => {
         const gstPercentage = entry.items?.gst_percentage || 0;
         const taxableAmount = entry.total_amount / (1 + gstPercentage / 100);
         const gstAmount = entry.total_amount - taxableAmount;
 
         return {
           'Bill No': entry.bill_serial_no || '-',
-          'Date': format(new Date(entry.sale_date), 'dd/MM/yyyy'),
+          'Date': excelDate(entry.sale_date),
           'Customer': entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-',
           'Item': entry.items ? getDisplayName(entry.items) : '-',
-          'Lorry No': entry.outward_entries?.lorry_no || '-',
+          'Lorry No': entry.lorry_no || entry.outward_entries?.lorry_no || '-',
+          'Mill': entry.loading_place,
           'Net Weight': entry.quantity,
           'Bag': entry.items?.unit || 'BAG',
           'Rate': entry.rate,
-          'Taxable Amount': taxableAmount.toFixed(2),
-          'GST': gstAmount.toFixed(2),
+          'Taxable Amount': Number(taxableAmount.toFixed(2)),
+          'GST': Number(gstAmount.toFixed(2)),
           'Total Amount': entry.total_amount
         };
-      })
-    );
-
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Sales Report');
-
-    const filename = `sales-report-${format(new Date(), 'yyyy-MM-dd')}.xlsx`;
-    XLSX.writeFile(workbook, filename);
-
-    toast({
-      title: language === 'english' ? 'Success' : 'வெற்றி',
-      description: language === 'english' ? 'Excel file downloaded successfully' : 'Excel கோப்பு வெற்றிகரமாக பதிவிறக்கப்பட்டது',
-    });
-  };
+      }),
+      summary: { Records: reportEntries.length, 'Quantity (kg)': reportEntries.reduce((a,s) => a+s.quantity,0),
+        'Amount (₹)': reportEntries.reduce((a,s) => a+s.total_amount,0) },
+  });
 
   const downloadPDF = () => {
     try {
@@ -597,6 +590,9 @@ export const TransitLogbook = () => {
             </Button>
           )}
 
+          {(activeTab === 'entries' || activeTab === 'load-weight') &&
+            <ExcelButton title="Outward entries" disabled={loading || !(activeTab === 'entries' ? entries : loadWeightEntries).length}
+              report={() => entryReport(activeTab === 'entries' ? entries : loadWeightEntries, getDisplayName)} />}
           {activeTab === 'admin-delete' && (
             <Button onClick={() => setShowForm(true)} variant="destructive" className="shadow-card">
               <Trash2 className="h-4 w-4 mr-2" />
@@ -1304,10 +1300,7 @@ export const TransitLogbook = () => {
                       {language === 'english' ? 'Sales Report' : 'விற்பனை அறிக்கை'}
                     </CardTitle>
                     <div className="flex gap-2">
-                      <Button onClick={downloadExcel} variant="outline" size="sm">
-                        <FileSpreadsheet className="h-4 w-4 mr-2" />
-                        {language === 'english' ? 'Excel' : 'Excel'}
-                      </Button>
+                      <ExcelButton title="Sales Report" disabled={loading} report={salesExcel} />
                       <Button onClick={downloadPDF} variant="outline" size="sm">
                         <Download className="h-4 w-4 mr-2" />
                         {language === 'english' ? 'PDF' : 'PDF'}

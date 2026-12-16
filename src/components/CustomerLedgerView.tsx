@@ -1,5 +1,11 @@
-import { useState, useEffect } from 'react';
-import { CombinedPartyLedger } from './CombinedPartyLedger';
+import { LedgerBillLink } from '@/components/LedgerBillLink';
+import { ExcelButton } from '@/components/ExcelButton';
+import { ledgerReport } from '@/lib/exports/partyLedgerExcel';
+import { combinedReport } from '@/lib/exports/partyLedgerExcel';
+import { reportPages } from '@/lib/exports/reportPages';
+import { useState, useEffect, useRef } from 'react';
+import type { Statement } from './CombinedPartyLedger';
+import { combinedLedgerDetails, defaultItem } from '@/services/combinedLedgerDetails';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,12 +15,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Customer, CustomerLedger, Sale, OutwardEntry, DebitNote, CreditNote, Item } from '@/types';
+import { Customer } from '@/types';
 import { format } from 'date-fns';
-import { Printer, FileText, ArrowLeft } from 'lucide-react';
-import { InvoiceGenerator } from '@/components/InvoiceGenerator';
-import { DebitNoteInvoiceGenerator } from '@/components/DebitNoteInvoiceGenerator';
-import { CreditNoteInvoiceGenerator } from '@/components/CreditNoteInvoiceGenerator';
+
+const side = (value: number) => value > 0 ? 'Dr' : value < 0 ? 'Cr' : '';
+const balanceLabel = (value: number, english: boolean) => {
+  if (value === 0) return english ? 'Settled' : 'நிலுவை இல்லை';
+  if (value > 0) return english ? 'Net receivable' : 'பெற வேண்டிய தொகை';
+  return english ? 'Net payable' : 'செலுத்த வேண்டிய தொகை';
+};
+const canPrint = (data?: Record<string, unknown>) =>
+  Boolean(data && (data.purchase || data.sale || data.debitNote || data.creditNote));
 
 export const CustomerLedgerView = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -24,27 +35,12 @@ export const CustomerLedgerView = () => {
   const [dateTo, setDateTo] = useState('');
   const [loading, setLoading] = useState(false);
   const [customerBalance, setCustomerBalance] = useState<number>(0);
-
-  // Printing states
-  const [printingSale, setPrintingSale] = useState<{
-    sale: Sale;
-    outwardEntry?: OutwardEntry;
-    customer?: Customer;
-    item?: Item;
-  } | null>(null);
-
-  const [printingDebitNote, setPrintingDebitNote] = useState<{
-    debitNote: DebitNote;
-    customer?: Customer;
-    item?: Item;
-  } | null>(null);
-
-  const [printingCreditNote, setPrintingCreditNote] = useState<{
-    creditNote: CreditNote;
-    customer?: Customer;
-    item?: Item;
-  } | null>(null);
-
+  const [combined, setCombined] = useState(true);
+  const [statement, setStatement] = useState<Statement | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const request = useRef(0);
   const { toast } = useToast();
   const { language, getDisplayName } = useLanguage();
 
@@ -56,13 +52,14 @@ export const CustomerLedgerView = () => {
     if (selectedCustomerId) {
       fetchLedgerEntries();
     }
-  }, [selectedCustomerId, dateFrom, dateTo]);
+    return () => { request.current++; };
+  }, [selectedCustomerId, dateFrom, dateTo, combined, offset]);
 
   const fetchCustomers = async () => {
-    const { data, error } = await supabase
+    const { data, error } = await reportPages(supabase
       .from('customers')
       .select('*')
-      .order('name_english', { ascending: true });
+      .order('name_english', { ascending: true }).order('id'));
 
     if (error) {
       toast({
@@ -78,8 +75,48 @@ export const CustomerLedgerView = () => {
 
   const fetchLedgerEntries = async () => {
     if (!selectedCustomerId) return;
-
+    const current = ++request.current;
     setLoading(true);
+    setLoadError('');
+    setNotice('');
+    setLedgerEntries([]);
+    setStatement(null);
+    try {
+      if (dateFrom && dateTo && dateFrom > dateTo) {
+        throw new Error('From Date must be on or before To Date.');
+      }
+      if (combined) {
+        const result = await supabase.rpc('combined_party_statement', {
+          p_role: 'customer', p_id: selectedCustomerId, p_from: dateFrom || null,
+          p_to: dateTo || null, p_offset: offset,
+        });
+        if (current !== request.current) return;
+        if (result.error && result.error.code !== 'PGRST202') throw result.error;
+        if (result.data) {
+          const summary = result.data as unknown as Statement;
+          const rows = await combinedLedgerDetails(summary.rows);
+          if (current !== request.current) return;
+          setStatement(summary);
+          setCustomerBalance(summary.closing);
+          setLedgerEntries(rows);
+          return;
+        }
+        setNotice(result.error ? 'Customer only. Combined ledger is unavailable on this database.' : language === 'english'
+          ? 'Customer only. Edit this customer and link a supplier to include purchases.'
+          : 'வாடிக்கையாளர் மட்டும். கொள்முதல்களைக் காண சப்ளையரை இணைக்கவும்.');
+      }
+      await fetchCustomerEntries(current);
+    } catch (error) {
+      if (current === request.current) {
+        setLoadError(error && typeof error === 'object' && 'message' in error
+          ? String(error.message) : 'Unable to load ledger. Please retry.');
+      }
+    } finally {
+      if (current === request.current) setLoading(false);
+    }
+  };
+
+  const fetchCustomerEntries = async (current: number) => {
     
     // Fetch customer to get opening balance
     const { data: customerData, error: customerError } = await supabase
@@ -88,9 +125,8 @@ export const CustomerLedgerView = () => {
       .eq('id', selectedCustomerId)
       .single();
 
-    if (customerError) {
-      console.error('Error fetching customer:', customerError);
-    }
+    if (customerError) throw customerError;
+    if (current !== request.current) return;
 
     let query = supabase
       .from('customer_ledger')
@@ -108,17 +144,10 @@ export const CustomerLedgerView = () => {
       query = query.lte('transaction_date', dateTo);
     }
 
-    const { data, error } = await query;
+    const { data, error } = await reportPages(query.order('created_at').order('id'));
 
-    if (error) {
-      toast({
-        title: language === 'english' ? 'Error' : 'பிழை',
-        description: language === 'english' ? 'Failed to fetch ledger entries' : 'லெட்ஜர் என்ட்ரிகளை பெறுவதில் தோல்வி',
-        variant: 'destructive',
-      });
-      setLoading(false);
-      return;
-    }
+    if (error) throw error;
+    if (current !== request.current) return;
 
     // Deduplicate entries that refer to the same underlying transaction (e.g. receipts created by trigger AND RPC)
     const uniqueEntriesMap = new Map<string, any>();
@@ -144,22 +173,6 @@ export const CustomerLedgerView = () => {
     const deduplicatedData = [...Array.from(uniqueEntriesMap.values()), ...nonReferencedEntries];
 
     const selectedCustomerObj = customers.find(c => c.id === selectedCustomerId);
-
-    const defaultItem: Item = {
-      id: '',
-      name_english: 'Product',
-      name_tamil: undefined,
-      code: 'N/A',
-      unit: 'KG',
-      unit_weight: 1,
-      hsn_no: '',
-      gst_percentage: 18,
-      description_english: undefined,
-      description_tamil: undefined,
-      is_active: true,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
-    };
 
     // Fetch related bill numbers, entry dates, quantity, rate, and full record data for each entry
     const entriesWithDetails = await Promise.all((deduplicatedData || []).map(async (entry) => {
@@ -273,132 +286,21 @@ export const CustomerLedgerView = () => {
       return { ...e, debit_amount: debit, credit_amount: credit, balance: running };
     });
 
+    if (current !== request.current) return;
     setLedgerEntries(entriesWithBalance);
     setCustomerBalance(running);
-    setLoading(false);
-  };
-
-  const handlePrintEntry = (entry: any) => {
-    if (!entry.fullData) return;
-
-    if (entry.transaction_type === 'sale' && entry.fullData.sale) {
-      setPrintingSale({
-        sale: entry.fullData.sale,
-        outwardEntry: entry.fullData.outwardEntry,
-        customer: entry.fullData.customer,
-        item: entry.fullData.item,
-      });
-    } else if (entry.transaction_type === 'debit_note' && entry.fullData.debitNote) {
-      setPrintingDebitNote({
-        debitNote: entry.fullData.debitNote,
-        customer: entry.fullData.customer,
-        item: entry.fullData.item,
-      });
-    } else if (entry.transaction_type === 'credit_note' && entry.fullData.creditNote) {
-      setPrintingCreditNote({
-        creditNote: entry.fullData.creditNote,
-        customer: entry.fullData.customer,
-        item: entry.fullData.item,
-      });
-    }
   };
 
   const getTotalDebit = () => {
+    if (statement) return statement.debit;
     return ledgerEntries.reduce((sum, entry) => sum + entry.debit_amount, 0);
   };
 
   const getTotalCredit = () => {
+    if (statement) return statement.credit;
     return ledgerEntries.reduce((sum, entry) => sum + entry.credit_amount, 0);
   };
 
-  // Render print view if any bill printing state is active
-  if (printingSale) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between bg-card p-4 rounded-lg border shadow-sm">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPrintingSale(null)}
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              {language === 'english' ? 'Back to Customer Ledger' : 'வாடிக்கையாளர் லெட்ஜருக்குத் திரும்பு'}
-            </Button>
-            <h1 className="text-xl font-bold flex items-center gap-2">
-              <FileText className="h-5 w-5 text-primary" />
-              {language === 'english' ? 'Print Sales Bill' : 'விற்பனை பில் அச்சிடு'}
-            </h1>
-          </div>
-        </div>
-        <InvoiceGenerator
-          sale={printingSale.sale}
-          outwardEntry={printingSale.outwardEntry}
-          customer={printingSale.customer}
-          item={printingSale.item}
-          onClose={() => setPrintingSale(null)}
-        />
-      </div>
-    );
-  }
-
-  if (printingDebitNote) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between bg-card p-4 rounded-lg border shadow-sm">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPrintingDebitNote(null)}
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              {language === 'english' ? 'Back to Customer Ledger' : 'வாடிக்கையாளர் லெட்ஜருக்குத் திரும்பு'}
-            </Button>
-            <h1 className="text-xl font-bold flex items-center gap-2">
-              <FileText className="h-5 w-5 text-primary" />
-              {language === 'english' ? 'Print Debit Note' : 'டெபிட் நோட் அச்சிடு'}
-            </h1>
-          </div>
-        </div>
-        <DebitNoteInvoiceGenerator
-          debitNote={printingDebitNote.debitNote}
-          customer={printingDebitNote.customer}
-          item={printingDebitNote.item}
-          onClose={() => setPrintingDebitNote(null)}
-        />
-      </div>
-    );
-  }
-
-  if (printingCreditNote) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between bg-card p-4 rounded-lg border shadow-sm">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPrintingCreditNote(null)}
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              {language === 'english' ? 'Back to Customer Ledger' : 'வாடிக்கையாளர் லெட்ஜருக்குத் திரும்பு'}
-            </Button>
-            <h1 className="text-xl font-bold flex items-center gap-2">
-              <FileText className="h-5 w-5 text-primary" />
-              {language === 'english' ? 'Print Credit Note' : 'கிரெடிட் நோட் அச்சிடு'}
-            </h1>
-          </div>
-        </div>
-        <CreditNoteInvoiceGenerator
-          creditNote={printingCreditNote.creditNote}
-          customer={printingCreditNote.customer}
-          item={printingCreditNote.item}
-          onClose={() => setPrintingCreditNote(null)}
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -412,7 +314,7 @@ export const CustomerLedgerView = () => {
               <Label htmlFor="customer">
                 {language === 'english' ? 'Customer' : 'வாடிக்கையாளர்'}
               </Label>
-              <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
+              <Select value={selectedCustomerId} onValueChange={id => { setOffset(0); setSelectedCustomerId(id); }}>
                 <SelectTrigger>
                   <SelectValue placeholder={language === 'english' ? 'Choose customer...' : 'வாடிக்கையாளரை தேர்ந்தெடுக்கவும்...'} />
                 </SelectTrigger>
@@ -434,7 +336,7 @@ export const CustomerLedgerView = () => {
                 id="date-from"
                 type="date"
                 value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
+                onChange={(e) => { setOffset(0); setDateFrom(e.target.value); }}
               />
             </div>
 
@@ -446,7 +348,7 @@ export const CustomerLedgerView = () => {
                 id="date-to"
                 type="date"
                 value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
+                onChange={(e) => { setOffset(0); setDateTo(e.target.value); }}
               />
             </div>
 
@@ -457,19 +359,42 @@ export const CustomerLedgerView = () => {
             </div>
           </div>
 
-          {selectedCustomerId && <CombinedPartyLedger role="customer" id={selectedCustomerId} from={dateFrom} to={dateTo} />}
-          {selectedCustomerId && (
+          {selectedCustomerId && <div className="mb-4 flex flex-wrap items-center gap-3">
+            <div className="inline-flex rounded-md border p-1">
+              <Button size="sm" variant={!combined ? 'default' : 'ghost'} aria-pressed={!combined}
+                onClick={() => { setOffset(0); setCombined(false); }}>
+                {language === 'english' ? 'Customer only' : 'வாடிக்கையாளர் மட்டும்'}
+              </Button>
+              <Button size="sm" variant={combined ? 'default' : 'ghost'} aria-pressed={combined}
+                onClick={() => { setOffset(0); setCombined(true); }}>
+                {language === 'english' ? 'Sales & purchases' : 'விற்பனை & கொள்முதல்'}
+              </Button>
+            </div>
+            <ExcelButton title={statement ? 'Combined ledger' : 'Customer ledger'}
+              disabled={loading || !!loadError || (!statement && !ledgerEntries.length)}
+              report={() => {
+                if (statement) return combinedReport('customer', selectedCustomerId, dateFrom, dateTo, statement);
+                const customer = customers.find(c => c.id === selectedCustomerId);
+                return ledgerReport(ledgerEntries, customer ? getDisplayName(customer) + ' (' + customer.code + ')' : '',
+                  customerBalance - getTotalDebit() + getTotalCredit(), dateFrom, dateTo);
+              }} />
+            {statement && <span className="text-sm text-muted-foreground">
+              {language === 'english' ? 'Supplier' : 'சப்ளையர்'} · {statement.supplier} ({statement.supplier_code})
+            </span>}
+            {notice && <span className="text-sm text-muted-foreground">{notice}</span>}
+          </div>}
+          {selectedCustomerId && !loading && !loadError && (
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6 p-4 bg-muted rounded-lg">
               <div className="text-center">
                 <div className="text-2xl font-bold text-red-600">₹{getTotalDebit().toFixed(2)}</div>
                 <div className="text-sm text-muted-foreground">
-                  {language === 'english' ? 'Total Sales' : 'மொத்த விற்பனை'}
+                  {statement ? (language === 'english' ? 'Total debit' : 'மொத்த பற்று') : (language === 'english' ? 'Total Sales' : 'மொத்த விற்பனை')}
                 </div>
               </div>
               <div className="text-center">
                 <div className="text-2xl font-bold text-green-600">₹{getTotalCredit().toFixed(2)}</div>
                 <div className="text-sm text-muted-foreground">
-                  {language === 'english' ? 'Total Received' : 'மொத்த பெற்றது'}
+                  {statement ? (language === 'english' ? 'Total credit' : 'மொத்த வரவு') : (language === 'english' ? 'Total Received' : 'மொத்த பெற்றது')}
                 </div>
               </div>
               <div className="text-center">
@@ -477,7 +402,7 @@ export const CustomerLedgerView = () => {
                   ₹{Math.abs(customerBalance).toFixed(2)}
                 </div>
                 <div className="text-sm text-muted-foreground">
-                  {language === 'english' 
+                  {statement ? balanceLabel(customerBalance, language === 'english') : language === 'english'
                     ? (customerBalance >= 0 ? 'Balance Due' : 'Advance')
                     : (customerBalance >= 0 ? 'செலுத்த வேண்டிய தொகை' : 'முன்பணம்')
                   }
@@ -485,7 +410,7 @@ export const CustomerLedgerView = () => {
               </div>
               <div className="text-center">
                 <div className="text-lg font-semibold">
-                  {ledgerEntries.length} {language === 'english' ? 'Entries' : 'என்ட்ரிகள்'}
+                  {statement?.count ?? ledgerEntries.length} {language === 'english' ? 'Entries' : 'என்ட்ரிகள்'}
                 </div>
                 <div className="text-sm text-muted-foreground">
                   {language === 'english' ? 'Total Transactions' : 'மொத்த பரிவர்த்தனைகள்'}
@@ -496,7 +421,7 @@ export const CustomerLedgerView = () => {
         </CardContent>
       </Card>
 
-      {loading ? (
+      {loadError ? <p role="alert" className="text-destructive">{loadError}</p> : loading ? (
         <Card>
           <CardContent className="p-6">
             <div className="text-center">
@@ -504,7 +429,7 @@ export const CustomerLedgerView = () => {
             </div>
           </CardContent>
         </Card>
-      ) : ledgerEntries.length > 0 ? (
+      ) : ledgerEntries.length > 0 || statement ? (
         <Card>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
@@ -524,15 +449,27 @@ export const CustomerLedgerView = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
+                  {statement && !offset && <TableRow className="bg-muted/40">
+                    <TableCell colSpan={8}>{language === 'english' ? 'Opening balance' : 'தொடக்க இருப்பு'}</TableCell>
+                    <TableCell className="text-right font-medium whitespace-nowrap">
+                      ₹{Math.abs(statement.opening).toFixed(2)} {side(statement.opening)}
+                    </TableCell>
+                    <TableCell />
+                  </TableRow>}
+                  {statement && !ledgerEntries.length && <TableRow>
+                    <TableCell colSpan={10} className="text-center">{language === 'english' ? 'No transactions in this period' : 'பரிவர்த்தனைகள் இல்லை'}</TableCell>
+                  </TableRow>}
                   {ledgerEntries.map((entry: any) => (
-                    <TableRow key={entry.id}>
+                    <TableRow key={entry.source + ':' + entry.id}>
                       <TableCell>
                         {entry.entry_date ? format(new Date(entry.entry_date), 'dd/MM/yyyy') : (entry.transaction_type === 'sale' ? 'N/A' : '-')}
                       </TableCell>
                       <TableCell>{format(new Date(entry.transaction_date), 'dd/MM/yyyy')}</TableCell>
                       <TableCell>
                         <span className={`px-2 py-1 rounded text-xs font-medium ${
-                          entry.transaction_type === 'sale' 
+                          entry.transaction_type === 'purchase' ? 'bg-violet-100 text-violet-800'
+                            : entry.transaction_type === 'payment' ? 'bg-amber-100 text-amber-800'
+                            : entry.transaction_type === 'sale'
                             ? 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400' 
                             : entry.transaction_type === 'receipt'
                             ? 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400'
@@ -540,7 +477,9 @@ export const CustomerLedgerView = () => {
                             ? 'bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-400'
                             : 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400'
                         }`}>
-                          {entry.transaction_type === 'sale' 
+                          {entry.transaction_type === 'purchase' ? (language === 'english' ? 'Purchase' : 'கொள்முதல்')
+                            : entry.transaction_type === 'payment' ? (language === 'english' ? 'Payment' : 'பணம் செலுத்தியது')
+                            : entry.transaction_type === 'sale'
                             ? (language === 'english' ? 'Sale' : 'விற்பனை')
                             : entry.transaction_type === 'receipt'
                             ? (language === 'english' ? 'Receipt' : 'ரசீது')
@@ -551,19 +490,7 @@ export const CustomerLedgerView = () => {
                         </span>
                       </TableCell>
                       <TableCell>
-                        {entry.fullData && (entry.fullData.sale || entry.fullData.debitNote || entry.fullData.creditNote) ? (
-                          <button
-                            type="button"
-                            onClick={() => handlePrintEntry(entry)}
-                            className="text-primary hover:underline font-medium cursor-pointer text-left flex items-center gap-1 group"
-                            title={language === 'english' ? 'Click to view / print bill' : 'பில் பார்க்க / அச்சிட கிளிக் செய்யவும்'}
-                          >
-                            <span>{entry.description}</span>
-                            <Printer className="h-3.5 w-3.5 opacity-70 group-hover:opacity-100 inline ml-1" />
-                          </button>
-                        ) : (
-                          entry.description || '-'
-                        )}
+                        {canPrint(entry.fullData) ? <LedgerBillLink entry={entry} /> : entry.description || "-"}
                       </TableCell>
                       <TableCell className="text-right">
                         {entry.quantity !== undefined && entry.quantity !== null ? `${entry.quantity} KG` : '-'}
@@ -579,29 +506,26 @@ export const CustomerLedgerView = () => {
                       </TableCell>
                       <TableCell className="text-right font-medium">
                         <span className={entry.balance >= 0 ? 'text-red-600' : 'text-green-600'}>
-                          ₹{Math.abs(entry.balance).toFixed(2)}
+                          ₹{Math.abs(entry.balance).toFixed(2)} {statement && side(entry.balance)}
                         </span>
                       </TableCell>
                       <TableCell className="text-center">
-                        {entry.fullData && (entry.fullData.sale || entry.fullData.debitNote || entry.fullData.creditNote) ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handlePrintEntry(entry)}
-                            className="h-8 px-2 text-xs flex items-center gap-1 mx-auto"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                            {language === 'english' ? 'Print' : 'அச்சிடு'}
-                          </Button>
-                        ) : (
-                          '-'
-                        )}
+                        {canPrint(entry.fullData) ? <LedgerBillLink entry={entry} print /> : "-"}
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </div>
+            {statement && statement.count > 50 && <div className="flex items-center justify-between border-t p-3 text-sm">
+              <Button variant="outline" size="sm" disabled={!offset} onClick={() => setOffset(offset - 50)}>
+                {language === 'english' ? 'Previous' : 'முந்தைய'}
+              </Button>
+              {offset + 1}–{offset + ledgerEntries.length} / {statement.count}
+              <Button variant="outline" size="sm" disabled={offset + 50 >= statement.count} onClick={() => setOffset(offset + 50)}>
+                {language === 'english' ? 'Next' : 'அடுத்து'}
+              </Button>
+            </div>}
           </CardContent>
         </Card>
       ) : selectedCustomerId ? (

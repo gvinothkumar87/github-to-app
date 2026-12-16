@@ -1,3 +1,6 @@
+import { ExcelButton } from '@/components/ExcelButton';
+import { excelDate } from '@/lib/exports/reportExcel';
+import { reportPages } from '@/lib/exports/reportPages';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -71,7 +74,7 @@ export const UnifiedPurchaseBillsList = ({
     try {
       setLoading(true);
 
-      const { data: purchasesData, error: purchasesError } = await supabase
+      const { data: purchasesData, error: purchasesError } = await reportPages(supabase
         .from('purchases')
         .select(`
           *,
@@ -81,16 +84,16 @@ export const UnifiedPurchaseBillsList = ({
             id, serial_no, lorry_no, driver_mobile, loading_place, empty_weight, full_weight, net_weight, entry_date, remarks, weighment_photo_url, empty_weight_photo_url
           )
         `)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
-      const { data: inwardEntriesData, error: inwardEntriesError } = await supabase
+      const { data: inwardEntriesData, error: inwardEntriesError } = await reportPages(supabase
         .from('inward_entries')
         .select(`
           *,
           suppliers (*),
           items (id, name_english, name_tamil, code, unit, gst_percentage, hsn_no)
         `)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).order('id'));
 
       if (purchasesError) throw purchasesError;
       if (inwardEntriesError) throw inwardEntriesError;
@@ -269,6 +272,12 @@ export const UnifiedPurchaseBillsList = ({
           </Select>
         </div>
 
+        <ExcelButton title="Purchase bills" disabled={!filteredBills.length} report={() => ({
+          rows: filteredBills.map(b => ({ Type: getBillTypeLabel(b.type), 'Bill no': b.bill_no,
+            'Entry date': excelDate(b.entry_date), 'Bill date': b.type === 'inward_entry' ? null : excelDate(b.date),
+            Supplier: b.supplier_name, Item: b.item_name, 'Lorry no': b.inward_entry?.lorry_no,
+            'Quantity (kg)': b.type === 'inward_entry' ? b.amount : null, 'Amount (₹)': b.type === 'inward_entry' ? null : b.amount })),
+        })} />
         {filteredBills.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             {searchTerm || billTypeFilter !== 'all'

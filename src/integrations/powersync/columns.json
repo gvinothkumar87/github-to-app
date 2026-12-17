@@ -92,6 +92,7 @@
     "ship_to_address_id": "text"
   },
   "debit_notes": {
+    "supplier_id": "text",
     "note_no": "text",
     "customer_id": "text",
     "reference_bill_no": "text",
@@ -112,6 +113,7 @@
     "signed_invoice": "text"
   },
   "credit_notes": {
+    "supplier_id": "text",
     "note_no": "text",
     "customer_id": "text",
     "reference_bill_no": "text",

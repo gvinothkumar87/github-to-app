@@ -94,7 +94,8 @@ export function useEnhancedOfflineData<T>(
     const name = normalizeTableName(table);
     const customerTables = ['outward_entries', 'sales', 'receipts', 'debit_notes', 'credit_notes'];
     const supplierTables = ['inward_entries', 'purchases'];
-    const partyTable = customerTables.includes(name) ? 'customers' : supplierTables.includes(name) ? 'suppliers' : null;
+    const supplierNote = ['debit_notes', 'credit_notes'].includes(name) && item.supplier_id;
+    const partyTable = supplierNote ? 'suppliers' : customerTables.includes(name) ? 'customers' : supplierTables.includes(name) ? 'suppliers' : null;
     if (!partyTable) return;
     const field = partyTable === 'customers' ? 'customer_id' : 'supplier_id';
     const existing = entryId && item[field] === undefined ? await findById(entryId) : null;

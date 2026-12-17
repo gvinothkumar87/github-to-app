@@ -55,6 +55,6 @@ export function LedgerBillPreview() {
     supplier={data.supplier} inwardEntry={data.inwardEntry} />;
   if (data.sale) return <InvoiceGenerator {...common} sale={data.sale}
     customer={data.customer} outwardEntry={data.outwardEntry} />;
-  if (data.debitNote) return <DebitNoteInvoiceGenerator {...common} debitNote={data.debitNote} customer={data.customer} />;
-  return <CreditNoteInvoiceGenerator {...common} creditNote={data.creditNote} customer={data.customer} />;
+  if (data.debitNote) return <DebitNoteInvoiceGenerator {...common} debitNote={data.debitNote} customer={data.customer ?? data.supplier} />;
+  return <CreditNoteInvoiceGenerator {...common} creditNote={data.creditNote} customer={data.customer ?? data.supplier} />;
 }

@@ -89,8 +89,8 @@ const GSTExport = () => {
       // Fetch all required data
       const [salesRes, debitNotesRes, creditNotesRes, customersRes, itemsRes] = await Promise.all([
         reportPages(supabase.from('sales').select('*').order('id')),
-        reportPages(supabase.from('debit_notes').select('*').order('id')),
-        reportPages(supabase.from('credit_notes').select('*').order('id')),
+        reportPages(supabase.from('debit_notes').select('*').not('customer_id', 'is', null).order('id')),
+        reportPages(supabase.from('credit_notes').select('*').not('customer_id', 'is', null).order('id')),
         reportPages(supabase.from('customers').select('id, name_english, gstin').order('id')),
         reportPages(supabase.from('items').select('id, name_english, hsn_no, unit_weight, gst_percentage').order('id'))
       ]);
@@ -290,8 +290,8 @@ const GSTExport = () => {
       // Fetch all required data
       const [salesRes, debitNotesRes, creditNotesRes, customersRes, itemsRes] = await Promise.all([
         reportPages(supabase.from('sales').select('*').order('id')),
-        reportPages(supabase.from('debit_notes').select('*').order('id')),
-        reportPages(supabase.from('credit_notes').select('*').order('id')),
+        reportPages(supabase.from('debit_notes').select('*').not('customer_id', 'is', null).order('id')),
+        reportPages(supabase.from('credit_notes').select('*').not('customer_id', 'is', null).order('id')),
         reportPages(supabase.from('customers').select('id, name_english, gstin').order('id')),
         reportPages(supabase.from('items').select('id, name_english, hsn_no, unit_weight, gst_percentage').order('id'))
       ]);

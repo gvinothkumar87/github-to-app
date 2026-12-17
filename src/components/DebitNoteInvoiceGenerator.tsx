@@ -24,7 +24,8 @@ interface DebitNote {
   reason: string;
   reference_bill_no?: string | null;
   irn?: string | null;
-  customer_id: string;
+  customer_id: string | null;
+  supplier_id?: string | null;
   mill?: string;
   einvoice_status?: string | null;
   ack_no?: string | null;
@@ -275,7 +276,7 @@ export const DebitNoteInvoiceGenerator = ({ debitNote, customer, item, onClose }
               {/* E-Invoice Status Badge */}
               {isGenerated && <Badge className="bg-green-100 text-green-800 border-green-300">E-Invoice: GENERATED</Badge>}
               {isCancelled && <Badge className="bg-red-100 text-red-800 border-red-300">E-Invoice: CANCELLED</Badge>}
-              {!isGenerated && !isCancelled && <Badge variant="outline" className="text-muted-foreground">E-Invoice: PENDING</Badge>}
+              {!currentNote.supplier_id && !isGenerated && !isCancelled && <Badge variant="outline" className="text-muted-foreground">E-Invoice: PENDING</Badge>}
             </div>
             <div className="flex gap-2 flex-wrap">
               <Button onClick={handlePrintButtonClick} size="sm" disabled={generating}>
@@ -284,7 +285,7 @@ export const DebitNoteInvoiceGenerator = ({ debitNote, customer, item, onClose }
               </Button>
 
               {/* Generate E-Invoice Button */}
-              {!isGenerated && !isCancelled && companySettings?.einvoice_enabled && (
+              {!currentNote.supplier_id && !isGenerated && !isCancelled && companySettings?.einvoice_enabled && (
                 <Button onClick={handleGenerateEInvoice} size="sm" variant="default" disabled={generating}
                   className="bg-blue-600 hover:bg-blue-700 text-white">
                   <Zap className="w-4 h-4 mr-2" />
@@ -300,10 +301,10 @@ export const DebitNoteInvoiceGenerator = ({ debitNote, customer, item, onClose }
                 </Button>
               )}
 
-              <Button onClick={downloadEInvoiceJSON} variant="outline" size="sm">
+              {!currentNote.supplier_id && (<Button onClick={downloadEInvoiceJSON} variant="outline" size="sm">
                 <Download className="w-4 h-4 mr-2" />
                 {language === 'english' ? 'Download JSON' : 'JSON பதிவிறக்கு'}
-              </Button>
+              </Button>)}
               <Button onClick={handlePrintButtonClick} variant="outline" size="sm" disabled={generating}>
                 <FileText className="w-4 h-4 mr-2" />
                 {language === 'english' ? 'Print / Save as PDF' : 'PDF ஆக சேமி'}
@@ -339,7 +340,7 @@ export const DebitNoteInvoiceGenerator = ({ debitNote, customer, item, onClose }
                 {currentNote.ack_date && <p><strong>Ack Date:</strong> {currentNote.ack_date}</p>}
               </div>
               <div>
-                <h3 className="font-bold mb-2">Bill To:</h3>
+                <h3 className="font-bold mb-2">{currentNote.supplier_id ? 'Supplier' : 'Bill To'}:</h3>
                 <p><strong>{customer.name_english}</strong></p>
                 {customer.address_english && <div className="mt-2"><p>{customer.address_english}</p></div>}
                 {customer.pin_code && <p>PIN: {customer.pin_code}</p>}

@@ -1,4 +1,4 @@
-import { isActiveParty } from '@/utils/partyStatus';
+import { NotePartySelect, notePartyFields, type NoteParty } from '@/components/forms/NotePartySelect';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MobileLayout } from '../components/MobileLayout';
@@ -24,7 +24,6 @@ export const MobileDebitNoteForm = () => {
   const [loading, setLoading] = useState(false);
   const [previewNoteNo, setPreviewNoteNo] = useState<string>('');
   const [formData, setFormData] = useState({
-    customer_id: '',
     item_id: '',
     reference_bill_no: '',
     amount: '',
@@ -34,11 +33,11 @@ export const MobileDebitNoteForm = () => {
     mill: '',
   });
 
-  const { data: customers } = useEnhancedOfflineData('offline_customers');
+  const [party, setParty] = useState<NoteParty>({ supplier: false });
   const { data: items } = useEnhancedOfflineData('offline_items');
   const { data: debitNotes, create: createDebitNote } = useEnhancedOfflineData('offline_debit_notes', [], { autoSync: true });
 
-  const selectedCustomer = customers.find((c: any) => c.id === formData.customer_id);
+  const selectedCustomer = party.account;
   const selectedItem = items.find((i: any) => i.id === formData.item_id);
 
   // Set default mill
@@ -129,7 +128,7 @@ export const MobileDebitNoteForm = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.customer_id || !formData.amount || !formData.reason) {
+    if (!party.account || !formData.amount || !formData.reason) {
       toast({
         title: language === 'english' ? 'Error' : 'பிழை',
         description: language === 'english' ? 'Please fill all required fields' : 'அனைத்து தேவையான புலங்களையும் நிரப்பவும்',
@@ -165,7 +164,7 @@ export const MobileDebitNoteForm = () => {
 
       await createDebitNote({
         note_no: noteNo,
-        customer_id: formData.customer_id,
+        ...notePartyFields(party),
         item_id: formData.item_id || null,
         reference_bill_no: formData.reference_bill_no || null,
         amount: parseFloat(formData.amount),
@@ -242,27 +241,7 @@ export const MobileDebitNoteForm = () => {
                 />
               </div>
 
-              <div>
-                <Label htmlFor="customer_id">
-                  {language === 'english' ? 'Customer *' : 'வாடிக்கையாளர் *'}
-                </Label>
-                <Select
-                  value={formData.customer_id}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, customer_id: value }))}
-                  required
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder={language === 'english' ? 'Select Customer' : 'வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்'} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {customers.filter(isActiveParty).map((customer: any) => (
-                      <SelectItem key={customer.id} value={customer.id}>
-                        {getDisplayName(customer)} ({customer.code})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <NotePartySelect value={party} onChange={setParty} disabled={loading} />
 
               <div>
                 <Label htmlFor="reference_bill_no">
@@ -355,7 +334,7 @@ export const MobileDebitNoteForm = () => {
               {selectedCustomer && (
                 <div className="bg-muted p-4 rounded-lg">
                   <h4 className="font-medium mb-2">
-                    {language === 'english' ? 'Customer Details' : 'வாடிக்கையாளர் விவரங்கள்'}
+                    {party.supplier ? (language === 'english' ? 'Supplier Details' : 'சப்ளையர் விவரங்கள்') : (language === 'english' ? 'Customer Details' : 'வாடிக்கையாளர் விவரங்கள்')}
                   </h4>
                   <div className="space-y-1 text-sm">
                     <p><strong>{language === 'english' ? 'Name:' : 'பெயர்:'}</strong> {getDisplayName(selectedCustomer as any)}</p>

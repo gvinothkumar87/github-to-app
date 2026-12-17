@@ -57,7 +57,7 @@ export const UnifiedBillsList = ({
   onPrintCreditNote,
   onEditOutwardEntry
 }: UnifiedBillsListProps) => {
-  const liveRevision = useLiveRevision(['sales', 'outward_entries', 'customers', 'items', 'debit_notes', 'credit_notes', 'customer_ship_addresses']);
+  const liveRevision = useLiveRevision(['sales', 'outward_entries', 'customers', 'suppliers', 'items', 'debit_notes', 'credit_notes', 'customer_ship_addresses']);
   const [auditView, setAuditView] = useState(false);
   const { isAdmin } = useAdminCheck();
   const [cancellingBill, setCancellingBill] = useState<UnifiedBill | null>(null);
@@ -122,7 +122,7 @@ export const UnifiedBillsList = ({
         .from('debit_notes')
         .select(`
           *,
-          customers (*)
+          customers (*), suppliers (*)
         `)
         .order('created_at', { ascending: false }).order('id'));
 
@@ -131,7 +131,7 @@ export const UnifiedBillsList = ({
         .from('credit_notes')
         .select(`
           *,
-          customers (*)
+          customers (*), suppliers (*)
         `)
         .order('created_at', { ascending: false }).order('id'));
 
@@ -232,20 +232,20 @@ export const UnifiedBillsList = ({
           type: 'debit_note' as const,
           bill_no: debitNote.note_no,
           date: debitNote.note_date,
-          customer_name: getDisplayName(debitNote.customers),
+          customer_name: (debitNote.supplier_id ? (language === 'english' ? 'Supplier · ' : 'சப்ளையர் · ') : '') + getDisplayName(debitNote.suppliers ?? debitNote.customers),
           amount: debitNote.amount,
           data: debitNote,
-          customer: debitNote.customers
+          customer: debitNote.suppliers ?? debitNote.customers
         })),
         ...(creditNotesData || []).map((creditNote: any) => ({
           id: creditNote.id,
           type: 'credit_note' as const,
           bill_no: creditNote.note_no,
           date: creditNote.note_date,
-          customer_name: getDisplayName(creditNote.customers),
+          customer_name: (creditNote.supplier_id ? (language === 'english' ? 'Supplier · ' : 'சப்ளையர் · ') : '') + getDisplayName(creditNote.suppliers ?? creditNote.customers),
           amount: creditNote.amount,
           data: creditNote,
-          customer: creditNote.customers
+          customer: creditNote.suppliers ?? creditNote.customers
         })),
         ...(outwardEntriesData || [])
           .filter((entry: any) => !salesOutwardEntryIds.has(entry.id))
@@ -530,7 +530,7 @@ export const UnifiedBillsList = ({
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder={language === 'english' ? 'Search by bill number or customer...' : 'பில் எண் அல்லது வாடிக்கையாளர் மூலம் தேடுங்கள்...'}
+              placeholder={language === 'english' ? 'Search by bill number or party...' : 'பில் எண் அல்லது கணக்கு மூலம் தேடுங்கள்...'}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
@@ -568,7 +568,7 @@ export const UnifiedBillsList = ({
         <ExcelButton title="Active bills" disabled={!filteredBills.length} report={() => ({
           rows: filteredBills.map(b => ({ Type: getBillTypeLabel(b.type), 'Bill no': b.bill_no,
             'Entry date': excelDate(b.entry_date), 'Bill date': b.type === 'outward_entry' ? null : excelDate(b.date),
-            Customer: b.customer_name, Item: b.item_name, 'Lorry no': ('lorry_no' in b.data && b.data.lorry_no) || b.outward_entry?.lorry_no,
+            Party: b.customer_name, Item: b.item_name, 'Lorry no': ('lorry_no' in b.data && b.data.lorry_no) || b.outward_entry?.lorry_no,
             'Quantity (kg)': b.type === 'outward_entry' ? b.amount : null, 'Amount (₹)': b.type === 'outward_entry' ? null : b.amount })),
         })} />
         {filteredBills.length === 0 ? (
@@ -587,7 +587,7 @@ export const UnifiedBillsList = ({
                   <TableHead>{language === 'english' ? 'Entry/Bill No' : 'என்ட்ரி/பில் எண்'}</TableHead>
                   <TableHead>{language === 'english' ? 'Entry Date' : 'என்ட்ரி தேதி'}</TableHead>
                   <TableHead>{language === 'english' ? 'Bill Date' : 'பில் தேதி'}</TableHead>
-                  <TableHead>{language === 'english' ? 'Customer' : 'வாடிக்கையாளர்'}</TableHead>
+                  <TableHead>{language === 'english' ? 'Party' : 'கணக்கு'}</TableHead>
                   <TableHead>{language === 'english' ? 'Item' : 'பொருள்'}</TableHead>
                   <TableHead>{language === 'english' ? 'Amount/Weight' : 'தொகை/எடை'}</TableHead>
                   <TableHead>{language === 'english' ? 'Images' : 'படங்கள்'}</TableHead>

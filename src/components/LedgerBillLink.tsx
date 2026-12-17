@@ -3,14 +3,14 @@ import { Printer } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Button } from './ui/button';
 
-type Entry = { id: string; transaction_type: string; description?: string | null };
+type Entry = { source?: string; supplier_id?: string; id: string; transaction_type: string; description?: string | null };
 
 export function LedgerBillLink({ entry, print }: { entry: Entry; print?: boolean }) {
   const { language } = useLanguage();
   if (!['sale', 'purchase', 'debit_note', 'credit_note'].includes(entry.transaction_type)) {
     return <>{print ? '—' : entry.description || '—'}</>;
   }
-  const source = entry.transaction_type === 'purchase' ? 'supplier' : 'customer';
+  const source = entry.transaction_type === 'purchase' || entry.supplier_id || entry.source === 'Supplier' ? 'supplier' : 'customer';
   const english = language === 'english';
   const link = (
     <Link to={`/ledger-bill/${source}/${encodeURIComponent(entry.id)}`}

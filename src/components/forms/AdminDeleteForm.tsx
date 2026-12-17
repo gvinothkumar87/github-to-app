@@ -132,6 +132,7 @@ export const AdminDeleteForm: React.FC<AdminDeleteFormProps> = ({ onSuccess, onC
           const { error: creditNotesError } = await supabase
             .from('credit_notes')
             .delete()
+            .not('customer_id', 'is', null)
             .in('reference_bill_no', billNos);
 
           if (creditNotesError) throw new Error(`Error deleting credit notes: ${creditNotesError.message}`);
@@ -145,6 +146,7 @@ export const AdminDeleteForm: React.FC<AdminDeleteFormProps> = ({ onSuccess, onC
           const { error: debitNotesError } = await supabase
             .from('debit_notes')
             .delete()
+            .not('customer_id', 'is', null)
             .in('reference_bill_no', billNos);
 
           if (debitNotesError) throw new Error(`Error deleting debit notes: ${debitNotesError.message}`);

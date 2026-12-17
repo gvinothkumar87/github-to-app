@@ -1,4 +1,5 @@
 export interface PrintableNote {
+  supplier_id?: string | null;
   note_no: string; note_date: string; amount: number; gst_percentage?: number;
   reason: string; reference_bill_no?: string | null; irn?: string | null;
   ack_no?: string | null; ack_date?: string | null; einvoice_status?: string | null;
@@ -44,7 +45,7 @@ export function buildNotePrintHtml(data: NotePrintData) {
   ${row('GSTIN', company.gstin)}<div>${escape([company.phone, company.email].filter(Boolean).join(' | '))}</div></header>
   <h2>${title}</h2>${cancelled ? '<div class="cancelled">E-INVOICE CANCELLED</div>' : ''}
   <div class="columns"><section class="box">${row('Note No', note.note_no)}${row('Date', note.note_date)}${row('Reference Bill No', note.reference_bill_no)}</section>
-  <section class="box"><strong>Bill To</strong><div><strong>${escape(customer.name_english)}</strong></div><div>${escape(customer.address_english)}</div>${row('PIN', customer.pin_code)}${row('GSTIN', customer.gstin)}${row('Place of Supply', customer.place_of_supply || customer.state_code)}${row('Phone', customer.phone)}</section></div>
+  <section class="box"><strong>${note.supplier_id ? 'Supplier' : 'Bill To'}</strong><div><strong>${escape(customer.name_english)}</strong></div><div>${escape(customer.address_english)}</div>${row('PIN', customer.pin_code)}${row('GSTIN', customer.gstin)}${row('Place of Supply', customer.place_of_supply || customer.state_code)}${row('Phone', customer.phone)}</section></div>
   <table><thead><tr><th style="width:8%">#</th><th style="width:42%">Description</th><th style="width:18%">HSN/SAC</th><th class="right">Taxable Value</th></tr></thead><tbody><tr><td>1</td><td>${escape(item.name_english)}</td><td>${escape(item.hsn_no)}</td><td class="right">${money(tax.taxable)}</td></tr></tbody></table>
   <div class="reason"><strong>Reason:</strong> ${escape(note.reason)}</div><section class="totals"><div class="total-row"><span>Taxable value</span><span>${money(tax.taxable)}</span></div>
   ${tax.interstate ? `<div class="total-row"><span>IGST (${tax.rate}%)</span><span>${money(tax.igst)}</span></div>` : `<div class="total-row"><span>CGST (${tax.rate / 2}%)</span><span>${money(tax.cgst)}</span></div><div class="total-row"><span>SGST (${tax.rate / 2}%)</span><span>${money(tax.sgst)}</span></div>`}

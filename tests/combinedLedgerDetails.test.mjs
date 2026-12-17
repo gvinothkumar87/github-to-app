@@ -54,6 +54,18 @@ test('combined rows preserve statement order, balances and the correct printable
   assert.equal(rows[2].fullData, undefined);
 });
 
+test('supplier notes resolve their own printable party and item', async () => {
+  for (const type of ['debit_note', 'credit_note']) {
+    const note = { id: 'n', note_no: 'N1', suppliers: { id: 's' }, items: { id: 'i' } };
+    const load = loadDetails({ [type + 's']: [note] });
+    const [row] = await load([{ source: 'Supplier', reference_id: 'n', transaction_type: type }]);
+    assert.equal(row.fullData.supplier.id, 's');
+    assert.equal(row.fullData.item.id, 'i');
+    assert.equal(row.fullData.customer, undefined);
+    assert.match(row.description, /N1/);
+  }
+});
+
 test('missing bill details leave the original ledger transaction visible', async () => {
   const load = loadDetails({supplier_ledger: [{id:'x', reference_id:'gone'}], purchases: []});
   const [row] = await load([{id:'x', source:'Supplier', transaction_type:'purchase', description:'Old bill', balance:-500}]);

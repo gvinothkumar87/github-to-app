@@ -174,7 +174,7 @@ export default function ActivitiesLog() {
       if (typeFilter === 'all' || typeFilter === 'credit_note') {
         let query = supabase
           .from('credit_notes')
-          .select(`*, customers(*)`)
+          .select(`*, customers(*), suppliers(*)`)
           .gte('note_date', fromDate)
           .lte('note_date', toDate);
 
@@ -189,7 +189,7 @@ export default function ActivitiesLog() {
               type: 'credit_note',
               date: note.note_date,
               reference_no: note.note_no || 'N/A',
-              party_name: getDisplayName(note.customers),
+              party_name: getDisplayName(note.suppliers ?? note.customers),
               details: note.reason || 'Credit Note',
               amount_or_qty: `₹${(note.amount || 0).toFixed(2)}`,
               location: note.mill || 'N/A',
@@ -203,7 +203,7 @@ export default function ActivitiesLog() {
       if (typeFilter === 'all' || typeFilter === 'debit_note') {
         let query = supabase
           .from('debit_notes')
-          .select(`*, customers(*)`)
+          .select(`*, customers(*), suppliers(*)`)
           .gte('note_date', fromDate)
           .lte('note_date', toDate);
 
@@ -218,7 +218,7 @@ export default function ActivitiesLog() {
               type: 'debit_note',
               date: note.note_date,
               reference_no: note.note_no || 'N/A',
-              party_name: getDisplayName(note.customers),
+              party_name: getDisplayName(note.suppliers ?? note.customers),
               details: note.reason || 'Debit Note',
               amount_or_qty: `₹${(note.amount || 0).toFixed(2)}`,
               location: note.mill || 'N/A',

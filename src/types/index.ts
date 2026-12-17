@@ -147,7 +147,9 @@ export interface CustomerLedger {
 export interface DebitNote {
   id: string;
   note_no: string;
-  customer_id: string;
+  customer_id: string | null;
+  supplier_id?: string | null;
+  suppliers?: Supplier;
   item_id?: string;
   reference_bill_no?: string;
   amount: number;
@@ -165,7 +167,9 @@ export interface DebitNote {
 export interface CreditNote {
   id: string;
   note_no: string;
-  customer_id: string;
+  customer_id: string | null;
+  supplier_id?: string | null;
+  suppliers?: Supplier;
   item_id?: string;
   reference_bill_no?: string;
   amount: number;

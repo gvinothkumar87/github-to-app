@@ -814,7 +814,8 @@ export type Database = {
           amount: number
           created_at: string
           created_by: string | null
-          customer_id: string
+          customer_id: string | null
+          supplier_id: string | null
           gst_percentage: number | null
           id: string
           item_id: string | null
@@ -837,7 +838,8 @@ export type Database = {
           amount: number
           created_at?: string
           created_by?: string | null
-          customer_id: string
+          customer_id?: string | null
+          supplier_id?: string | null
           gst_percentage?: number | null
           id?: string
           item_id?: string | null
@@ -860,7 +862,8 @@ export type Database = {
           amount?: number
           created_at?: string
           created_by?: string | null
-          customer_id?: string
+          customer_id?: string | null
+          supplier_id?: string | null
           gst_percentage?: number | null
           id?: string
           item_id?: string | null
@@ -872,6 +875,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "credit_notes_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "credit_notes_customer_id_fkey"
             columns: ["customer_id"]
@@ -1118,7 +1128,8 @@ export type Database = {
           amount: number
           created_at: string
           created_by: string | null
-          customer_id: string
+          customer_id: string | null
+          supplier_id: string | null
           gst_percentage: number | null
           id: string
           item_id: string | null
@@ -1141,7 +1152,8 @@ export type Database = {
           amount: number
           created_at?: string
           created_by?: string | null
-          customer_id: string
+          customer_id?: string | null
+          supplier_id?: string | null
           gst_percentage?: number | null
           id?: string
           item_id?: string | null
@@ -1164,7 +1176,8 @@ export type Database = {
           amount?: number
           created_at?: string
           created_by?: string | null
-          customer_id?: string
+          customer_id?: string | null
+          supplier_id?: string | null
           gst_percentage?: number | null
           id?: string
           item_id?: string | null
@@ -1176,6 +1189,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "debit_notes_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "debit_notes_customer_id_fkey"
             columns: ["customer_id"]

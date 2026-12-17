@@ -19,8 +19,8 @@ new Function('exports', 'require', outputText)(exports, path => {
   return require(path);
 });
 
-function render(type, print) {
-  const entry = { id: 'row-123', transaction_type: type, description: 'Details' };
+function render(type, print, party = {}) {
+  const entry = { id: 'row-123', transaction_type: type, description: 'Details', ...party };
   return renderToStaticMarkup(createElement(StaticRouter, { location: '/' },
     createElement(exports.LedgerBillLink, { entry, print })));
 }
@@ -34,6 +34,16 @@ test('ledger details and Print link to the same new-tab preview for each documen
       assert.match(html, /target="_blank"/);
       assert.match(html, /rel="noopener noreferrer"/);
       assert.ok(html.includes(print ? 'Print' : 'Details'));
+    }
+  }
+});
+
+test('both supplier ledgers route debit and credit notes to the supplier preview', () => {
+  for (const party of [{ supplier_id: 's' }, { source: 'Supplier' }]) {
+    for (const type of ['debit_note', 'credit_note']) {
+      for (const print of [true, false]) {
+        assert.ok(render(type, print, party).includes('href="/ledger-bill/supplier/row-123"'));
+      }
     }
   }
 });

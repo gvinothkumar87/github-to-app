@@ -49,8 +49,8 @@ export async function combinedLedgerDetails(rows: LedgerRow[]) {
       .select('*,suppliers(*),items(*),inward_entries!purchases_inward_entry_id_fkey(*)').in('id', ids)),
     documents('receipt', ids => supabase.from('receipts').select('id,receipt_no').in('id', ids)),
     documents('payment', ids => supabase.from('supplier_payments').select('id,payment_no').in('id', ids)),
-    documents('debit_note', ids => supabase.from('debit_notes').select('*,customers(*),items(*)').in('id', ids)),
-    documents('credit_note', ids => supabase.from('credit_notes').select('*,customers(*),items(*)').in('id', ids)),
+    documents('debit_note', ids => supabase.from('debit_notes').select('*,customers(*),suppliers(*),items(*)').in('id', ids)),
+    documents('credit_note', ids => supabase.from('credit_notes').select('*,customers(*),suppliers(*),items(*)').in('id', ids)),
   ]);
 
   return rows.map(row => {
@@ -59,6 +59,7 @@ export async function combinedLedgerDetails(rows: LedgerRow[]) {
     const purchase = row.transaction_type === 'purchase' ? purchases.get(id) : undefined;
     const debitNote = row.transaction_type === 'debit_note' ? debitNotes.get(id) : undefined;
     const creditNote = row.transaction_type === 'credit_note' ? creditNotes.get(id) : undefined;
+    const noteSupplier = (debitNote ?? creditNote)?.suppliers;
     const customerDoc = sale ?? debitNote ?? creditNote;
     const bill = sale ?? purchase;
     const entry = sale?.outward_entries ?? purchase?.inward_entries;
@@ -74,8 +75,8 @@ export async function combinedLedgerDetails(rows: LedgerRow[]) {
       ...row, description, entry_date: entry?.entry_date, quantity: bill?.quantity, rate: bill?.rate,
       fullData: purchase?.suppliers && purchase.items
         ? { purchase, supplier: purchase.suppliers, item: purchase.items, inwardEntry: purchase.inward_entries }
-        : customerDoc?.customers
-          ? { sale, debitNote, creditNote, customer: customerDoc.customers, item: customerDoc.items ?? defaultItem, outwardEntry: sale?.outward_entries }
+        : customerDoc?.customers || noteSupplier
+          ? { sale, debitNote, creditNote, customer: customerDoc.customers, supplier: noteSupplier, item: customerDoc.items ?? defaultItem, outwardEntry: sale?.outward_entries }
           : undefined,
     };
   });

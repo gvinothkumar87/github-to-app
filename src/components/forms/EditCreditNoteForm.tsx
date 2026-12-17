@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import { NotePartySelect, notePartyFields, type NoteParty } from '@/components/forms/NotePartySelect';
+import React, { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CalendarIcon } from "lucide-react";
@@ -22,9 +22,8 @@ interface EditCreditNoteFormProps {
 }
 
 export const EditCreditNoteForm = ({ creditNote, customer: initialCustomer, onSuccess, onCancel }: EditCreditNoteFormProps) => {
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [party, setParty] = useState<NoteParty>({ supplier: !!creditNote.supplier_id, account: initialCustomer });
   const [formData, setFormData] = useState({
-    customer_id: creditNote.customer_id,
     reference_bill_no: creditNote.reference_bill_no || '',
     amount: creditNote.amount.toString(),
     gst_percentage: (creditNote.gst_percentage || 18).toString(),
@@ -33,41 +32,23 @@ export const EditCreditNoteForm = ({ creditNote, customer: initialCustomer, onSu
   });
   const [isLoading, setIsLoading] = useState(false);
 
-  useEffect(() => {
-    fetchCustomers();
-  }, []);
-
-  const fetchCustomers = async () => {
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('is_active', true)
-      .order('name_english');
-
-    if (error) {
-      toast.error('Error fetching customers');
-      return;
-    }
-
-    setCustomers(data || []);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!party.account) return toast.error("Select a customer or supplier");
     setIsLoading(true);
 
     try {
       const { error } = await supabase
         .from('credit_notes')
         .update({
-          customer_id: formData.customer_id,
+          ...notePartyFields(party),
           reference_bill_no: formData.reference_bill_no || null,
           amount: parseFloat(formData.amount),
           gst_percentage: parseFloat(formData.gst_percentage),
           reason: formData.reason,
           note_date: format(formData.note_date, 'yyyy-MM-dd'),
         })
-        .eq('id', creditNote.id);
+        .eq('id', creditNote.id).select('id').single();
 
       if (error) {
         toast.error('Error updating credit note');
@@ -83,7 +64,7 @@ export const EditCreditNoteForm = ({ creditNote, customer: initialCustomer, onSu
     }
   };
 
-  const currentSelectedCustomer = customers.find(c => c.id === formData.customer_id);
+  const currentSelectedCustomer = party.account;
 
   return (
     <Card className="max-w-2xl mx-auto">
@@ -92,25 +73,7 @@ export const EditCreditNoteForm = ({ creditNote, customer: initialCustomer, onSu
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="customer_id">Customer *</Label>
-            <Select
-              value={formData.customer_id}
-              onValueChange={(value) => setFormData(prev => ({ ...prev, customer_id: value }))}
-              required
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select Customer" />
-              </SelectTrigger>
-              <SelectContent>
-                {customers.map((customer) => (
-                  <SelectItem key={customer.id} value={customer.id}>
-                    {customer.name_english} ({customer.code})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <NotePartySelect value={party} onChange={setParty} disabled={isLoading} editing />
 
           <div>
             <Label htmlFor="reference_bill_no">Reference Bill No.</Label>
@@ -188,7 +151,7 @@ export const EditCreditNoteForm = ({ creditNote, customer: initialCustomer, onSu
 
           {currentSelectedCustomer && (
             <div className="p-3 bg-muted rounded-lg">
-              <h4 className="font-medium mb-2">Customer Details</h4>
+              <h4 className="font-medium mb-2">{party.supplier ? 'Supplier' : 'Customer'} Details</h4>
               <p><strong>Name:</strong> {currentSelectedCustomer.name_english}</p>
               <p><strong>Code:</strong> {currentSelectedCustomer.code}</p>
               {currentSelectedCustomer.contact_person && (

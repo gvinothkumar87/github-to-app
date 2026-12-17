@@ -1,3 +1,4 @@
+import { NotePartySelect, notePartyFields, type NoteParty } from '@/components/forms/NotePartySelect';
 import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,10 +23,9 @@ import { useLanguage } from '@/contexts/LanguageContext';
 const CreditNoteForm = () => {
   const { locations } = useLocations();
   const { language } = useLanguage();
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [party, setParty] = useState<NoteParty>({ supplier: false });
   const [items, setItems] = useState<Item[]>([]);
   const [formData, setFormData] = useState({
-    customer_id: '',
     item_id: '',
     reference_bill_no: '',
     amount: '',
@@ -49,7 +49,6 @@ const CreditNoteForm = () => {
   }, [locations, formData.mill]);
 
   useEffect(() => {
-    fetchCustomers();
     fetchItems();
   }, []);
 
@@ -63,20 +62,6 @@ const CreditNoteForm = () => {
     fetchPreviewNoteNo();
   }, [formData.mill, formData.note_date]);
 
-  const fetchCustomers = async () => {
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('is_active', true)
-      .order('name_english');
-
-    if (error) {
-      toast.error('Error fetching customers');
-      return;
-    }
-
-    setCustomers(data || []);
-  };
 
   const fetchItems = async () => {
     const { data, error } = await supabase
@@ -161,6 +146,7 @@ const CreditNoteForm = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!party.account) return toast.error("Select a customer or supplier");
     setIsLoading(true);
 
     try {
@@ -203,7 +189,7 @@ const CreditNoteForm = () => {
       // Prepare credit note data
       const noteDataPayload = {
         note_no: noteNo,
-        customer_id: formData.customer_id,
+        ...notePartyFields(party),
         item_id: formData.item_id,
         reference_bill_no: formData.reference_bill_no || null,
         amount: parseFloat(formData.amount),
@@ -214,39 +200,48 @@ const CreditNoteForm = () => {
         created_by: userId,
       };
 
-      // Prepare ledger data
-      const ledgerDataPayload = {
-        customer_id: formData.customer_id,
-        transaction_date: noteDate,
-        credit_amount: parseFloat(formData.amount),
-        description: `Credit Note ${noteNo} - ${formData.reason}`,
-      };
+      let noteData;
+      if (party.supplier) {
+        // The database trigger posts the supplier ledger in the same transaction.
+        const { data, error } = await supabase.from('credit_notes').insert(noteDataPayload).select().single();
+        if (error) throw error;
+        noteData = data;
+      } else {
+        // Prepare ledger data
+        const ledgerDataPayload = {
+          customer_id: party.account.id,
+          transaction_date: noteDate,
+          credit_amount: parseFloat(formData.amount),
+          description: `Credit Note ${noteNo} - ${formData.reason}`,
+        };
 
-      // Use transactional RPC function
-      const { data: result, error: rpcError } = await supabase.rpc('create_credit_note_with_ledger', {
-        p_note_data: noteDataPayload,
-        p_ledger_data: ledgerDataPayload,
-      });
+        // Use transactional RPC function
+        const { data: result, error: rpcError } = await supabase.rpc('create_credit_note_with_ledger', {
+          p_note_data: noteDataPayload,
+          p_ledger_data: ledgerDataPayload,
+        });
 
-      if (rpcError) throw rpcError;
+        if (rpcError) throw rpcError;
 
-      const resultData = result as { note_id: string; ledger_id: string; success: boolean };
-      if (!resultData || !resultData.success) throw new Error('Failed to create credit note');
+        const resultData = result as { note_id: string; ledger_id: string; success: boolean };
+        if (!resultData || !resultData.success) throw new Error('Failed to create credit note');
 
-      // Fetch the created note for invoice
-      const { data: noteData, error: fetchError } = await supabase
-        .from('credit_notes')
-        .select()
-        .eq('id', resultData.note_id)
-        .single();
+        // Fetch the created note for invoice
+        const { data, error: fetchError } = await supabase
+          .from('credit_notes')
+          .select()
+          .eq('id', resultData.note_id)
+          .single();
 
-      if (fetchError) throw fetchError;
+        if (fetchError) throw fetchError;
+        noteData = data;
+      }
 
       toast.success(`Credit Note ${noteNo} created successfully`);
 
       // Set created note and show invoice
       setCreatedNote(noteData);
-      setSelectedCustomer(customers.find(c => c.id === formData.customer_id) || null);
+      setSelectedCustomer(party.account || null);
       setSelectedItem(items.find(i => i.id === formData.item_id) || null);
       setShowInvoice(true);
     } catch (error) {
@@ -266,9 +261,9 @@ const CreditNoteForm = () => {
           setShowInvoice(false);
           setCreatedNote(null);
           setSelectedCustomer(null);
+          setParty({ supplier: party.supplier });
           setSelectedItem(null);
           setFormData({
-            customer_id: '',
             item_id: '',
             reference_bill_no: '',
             amount: '',
@@ -282,7 +277,7 @@ const CreditNoteForm = () => {
     );
   }
 
-  const currentSelectedCustomer = customers.find(c => c.id === formData.customer_id);
+  const currentSelectedCustomer = party.account;
   const currentSelectedItem = items.find(i => i.id === formData.item_id);
 
   return (
@@ -325,25 +320,7 @@ const CreditNoteForm = () => {
             </div>
           </div>
 
-          <div>
-            <Label htmlFor="customer_id">Customer *</Label>
-            <Select
-              value={formData.customer_id}
-              onValueChange={(value) => setFormData(prev => ({ ...prev, customer_id: value }))}
-              required
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select Customer" />
-              </SelectTrigger>
-              <SelectContent>
-                {customers.map((customer) => (
-                  <SelectItem key={customer.id} value={customer.id}>
-                    {customer.name_english} ({customer.code})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <NotePartySelect value={party} onChange={setParty} disabled={isLoading} />
 
           <div>
             <Label htmlFor="item_id">Product/Item *</Label>
@@ -449,7 +426,7 @@ const CreditNoteForm = () => {
 
           {currentSelectedCustomer && (
             <div className="p-3 bg-muted rounded-lg">
-              <h4 className="font-medium mb-2">Customer Details</h4>
+              <h4 className="font-medium mb-2">{party.supplier ? 'Supplier' : 'Customer'} Details</h4>
               <p><strong>Name:</strong> {currentSelectedCustomer.name_english}</p>
               <p><strong>Code:</strong> {currentSelectedCustomer.code}</p>
               {currentSelectedCustomer.contact_person && (

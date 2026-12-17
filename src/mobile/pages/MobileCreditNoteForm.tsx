@@ -13,7 +13,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useLocations } from '@/hooks/useLocations';
-import { buildFYPrefix, extractSerialNumber, getFinancialYear } from '@/utils/financialYear';
+import { useNoteNumber } from '@/hooks/useNoteNumber';
 import { validateBillSequence } from '@/utils/billValidation';
 
 export const MobileCreditNoteForm = () => {
@@ -22,7 +22,6 @@ export const MobileCreditNoteForm = () => {
   const { toast } = useToast();
   const { locations } = useLocations();
   const [loading, setLoading] = useState(false);
-  const [previewNoteNo, setPreviewNoteNo] = useState<string>('');
   const [formData, setFormData] = useState({
     item_id: '',
     reference_bill_no: '',
@@ -47,83 +46,7 @@ export const MobileCreditNoteForm = () => {
     }
   }, [locations, formData.mill]);
 
-  React.useEffect(() => {
-    const fetchPreviewNoteNo = async () => {
-      const noteNo = await generateCreditNoteNo(formData.mill, new Date(formData.note_date));
-      if (noteNo) setPreviewNoteNo(noteNo);
-    };
-    fetchPreviewNoteNo();
-  }, [formData.mill, formData.note_date]);
-
-  const generateCreditNoteNo = async (mill: string, date: Date = new Date()) => {
-    if (!mill) return '';
-    try {
-      // Fetch settings
-      const { data: settings } = await supabase
-        .from('company_settings')
-        .select('start_credit_note_no, credit_note_prefix, credit_note_digits, credit_note_financial_year_in_serial')
-        .eq('location_code', mill)
-        .eq('is_active', true)
-        .single();
-
-      const startNo = settings?.start_credit_note_no || 1;
-      const basePrefix = settings?.credit_note_prefix || '';
-      const digits = settings?.credit_note_digits || 3;
-      const useFY = settings?.credit_note_financial_year_in_serial ?? false;
-
-      const effectivePrefix = useFY
-        ? buildFYPrefix(basePrefix, date)
-        : basePrefix;
-
-      const history = navigator.onLine
-        ? await supabase.from('credit_note_numbers').select('note_no') : { data: [] };
-      const existingNotes = [...(creditNotes || []), ...(history.data || [])];
-      const filteredNotes = existingNotes.filter((note: any) => {
-        if (!note.note_no) return false;
-        if (effectivePrefix) {
-          if (useFY) {
-            return note.note_no.startsWith(`${effectivePrefix}-`);
-          } else {
-            return note.note_no.startsWith(effectivePrefix);
-          }
-        } else {
-          return /^[0-9]+$/.test(note.note_no);
-        }
-      });
-
-      let nextNo = startNo;
-
-      if (filteredNotes.length > 0) {
-        let maxNo = 0;
-        filteredNotes.forEach(note => {
-          let num = 0;
-          if (effectivePrefix) {
-            if (useFY) {
-              num = extractSerialNumber(note.note_no);
-            } else {
-              num = parseInt(note.note_no.replace(effectivePrefix, ''));
-            }
-          } else {
-            num = parseInt(note.note_no);
-          }
-          if (!isNaN(num)) {
-            maxNo = Math.max(maxNo, num);
-          }
-        });
-        nextNo = Math.max(startNo, maxNo + 1);
-      }
-
-      const serialNumber = nextNo.toString().padStart(digits, '0');
-      if (effectivePrefix) {
-        return useFY ? `${effectivePrefix}-${serialNumber}` : `${effectivePrefix}${serialNumber}`;
-      }
-      return nextNo.toString();
-
-    } catch (error) {
-      console.error('Error generating credit note number:', error);
-      return '';
-    }
-  };
+  const { previewNoteNo, refreshNumber } = useNoteNumber('credit', formData.mill, new Date(formData.note_date));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,7 +66,9 @@ export const MobileCreditNoteForm = () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('No user found');
 
-      const noteNo = await generateCreditNoteNo(formData.mill, new Date(formData.note_date));
+      const { data: noteNo, error: numberError } = await refreshNumber();
+
+      if (numberError || !noteNo) throw new Error('Unable to load the next note number. Please retry.');
 
       // Validate sequence rules (same as bills)
       const mappedNotes = (creditNotes || []).map((note: any) => ({

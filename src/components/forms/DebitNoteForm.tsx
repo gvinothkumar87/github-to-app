@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import type { Customer, Item } from "@/types";
 import { DebitNoteInvoiceGenerator } from "@/components/DebitNoteInvoiceGenerator";
 import { useLocations } from '@/hooks/useLocations';
-import { buildFYPrefix, extractSerialNumber, getFinancialYear } from '@/utils/financialYear';
+import { useNoteNumber } from '@/hooks/useNoteNumber';
 import { validateBillSequence } from '@/utils/billValidation';
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -39,7 +39,6 @@ const DebitNoteForm = () => {
   const [createdNote, setCreatedNote] = useState<any>(null);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
-  const [previewNoteNo, setPreviewNoteNo] = useState<string>('');
 
   // Set default mill when locations are loaded
   useEffect(() => {
@@ -52,16 +51,7 @@ const DebitNoteForm = () => {
     fetchItems();
   }, []);
 
-  useEffect(() => {
-    const fetchPreviewNoteNo = async () => {
-      const noteNo = await generateDebitNoteNo(formData.mill, formData.note_date);
-      if (noteNo) {
-        setPreviewNoteNo(noteNo);
-      }
-    };
-    fetchPreviewNoteNo();
-  }, [formData.mill, formData.note_date]);
-
+  const { previewNoteNo, refreshNumber } = useNoteNumber('debit', formData.mill, formData.note_date);
 
   const fetchItems = async () => {
     const { data, error } = await supabase
@@ -78,72 +68,6 @@ const DebitNoteForm = () => {
     setItems(data || []);
   };
 
-  const generateDebitNoteNo = async (mill: string, date: Date = new Date()) => {
-    try {
-      // Fetch settings
-      const { data: settings } = await supabase
-        .from('company_settings')
-        .select('start_debit_note_no, debit_note_prefix, debit_note_digits, debit_note_financial_year_in_serial')
-        .eq('location_code', mill)
-        .eq('is_active', true)
-        .single();
-
-      const startNo = settings?.start_debit_note_no || 1;
-      const basePrefix = settings?.debit_note_prefix || '';
-      const digits = settings?.debit_note_digits || 3;
-      const useFY = settings?.debit_note_financial_year_in_serial ?? false;
-
-      const effectivePrefix = useFY
-        ? buildFYPrefix(basePrefix, date)
-        : basePrefix;
-
-      let query = supabase.from('debit_note_numbers').select('note_no');
-      if (effectivePrefix) {
-        if (useFY) {
-          query = query.ilike('note_no', `${effectivePrefix}-%`);
-        } else {
-          query = query.ilike('note_no', `${effectivePrefix}%`);
-        }
-      } else {
-        query = query.or('note_no.ilike.[0-9]%,note_no.ilike.[1-9][0-9]%');
-      }
-
-      const { data: existingNotes } = await query;
-
-      let nextNo = startNo;
-
-      if (existingNotes && existingNotes.length > 0) {
-        let maxNo = 0;
-        existingNotes.forEach(note => {
-          let num = 0;
-          if (effectivePrefix) {
-            if (useFY) {
-              num = extractSerialNumber(note.note_no);
-            } else {
-              num = parseInt(note.note_no.replace(effectivePrefix, ''));
-            }
-          } else {
-            num = parseInt(note.note_no);
-          }
-          if (!isNaN(num)) {
-            maxNo = Math.max(maxNo, num);
-          }
-        });
-        nextNo = Math.max(startNo, maxNo + 1);
-      }
-
-      const serialNumber = nextNo.toString().padStart(digits, '0');
-      if (effectivePrefix) {
-        return useFY ? `${effectivePrefix}-${serialNumber}` : `${effectivePrefix}${serialNumber}`;
-      }
-      return nextNo.toString();
-
-    } catch (error) {
-      console.error('Error generating debit note number:', error);
-      return null;
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!party.account) return toast.error("Select a customer or supplier");
@@ -154,8 +78,8 @@ const DebitNoteForm = () => {
       const { data: { user } } = await supabase.auth.getUser();
       const userId = user?.id || '';
 
-      const noteNo = await generateDebitNoteNo(formData.mill, formData.note_date);
-      if (!noteNo) {
+      const { data: noteNo, error: numberError } = await refreshNumber();
+      if (numberError || !noteNo) {
         toast.error('Error generating debit note number');
         return;
       }
@@ -244,6 +168,7 @@ const DebitNoteForm = () => {
       setSelectedCustomer(party.account || null);
       setSelectedItem(items.find(i => i.id === formData.item_id) || null);
       setShowInvoice(true);
+      void refreshNumber();
     } catch (error) {
       toast.error('Error creating debit note');
     } finally {
@@ -270,7 +195,7 @@ const DebitNoteForm = () => {
             gst_percentage: '18.00',
             reason: '',
             note_date: new Date(),
-            mill: 'PULIVANTHI',
+            mill: formData.mill,
           });
         }}
       />

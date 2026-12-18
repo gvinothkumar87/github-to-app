@@ -279,6 +279,12 @@ export const TransitLogbook = () => {
     setLoading(false);
   };
 
+  const handleTabChange = (tab: string) => {
+    setShowForm(false);
+    setEditingItem(null);
+    setActiveTab(tab);
+  };
+
   const handleFormSuccess = () => {
     setShowForm(false);
     setEditingItem(null);
@@ -1564,7 +1570,7 @@ export const TransitLogbook = () => {
   };
 
   return (
-    <Layout activeTab={activeTab} onTabChange={setActiveTab}>
+    <Layout activeTab={activeTab} onTabChange={handleTabChange}>
       {renderContent()}
     </Layout>
   );

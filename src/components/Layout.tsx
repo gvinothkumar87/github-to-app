@@ -54,6 +54,17 @@ const AppSidebar = ({ activeTab, onTabChange }: { activeTab: string; onTabChange
     { id: 'reports', label: language === 'english' ? 'Reports' : 'அறிக்கைகள்', icon: BarChart3 },
   ].filter(tab => canAccessTab(tab.id));
 
+  // PageLayout passes the requested home tab in React Router state.
+  // Wait for access checks and handle each navigation only once.
+  const handledLocation = React.useRef<string | null>(null);
+  const requestedTab = location.state?.activeTab;
+  const allowed = allTabs.some(tab => tab.id === requestedTab);
+  React.useEffect(() => {
+    if (!allowed || handledLocation.current === location.key) return;
+    handledLocation.current = location.key;
+    if (requestedTab !== activeTab) onTabChange(requestedTab);
+  }, [allowed, location.key, requestedTab, activeTab, onTabChange]);
+
   const navigationItems = [
     {
       id: 'activities',

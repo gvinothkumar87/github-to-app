@@ -1,3 +1,4 @@
+import { NoteBreakdown } from '@/components/NoteBreakdown';
 import { NotePartySelect, notePartyFields, type NoteParty } from '@/components/forms/NotePartySelect';
 import React, { useState } from 'react';
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ export const EditCreditNoteForm = ({ creditNote, customer: initialCustomer, onSu
   const [formData, setFormData] = useState({
     reference_bill_no: creditNote.reference_bill_no || '',
     amount: creditNote.amount.toString(),
-    gst_percentage: (creditNote.gst_percentage || 18).toString(),
+    gst_percentage: (creditNote.gst_percentage ?? 18).toString(),
     reason: creditNote.reason,
     note_date: parseISO(creditNote.note_date),
   });
@@ -87,7 +88,7 @@ export const EditCreditNoteForm = ({ creditNote, customer: initialCustomer, onSu
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="amount">Amount *</Label>
+              <Label htmlFor="amount">Total (including GST) *</Label>
               <Input
                 id="amount"
                 type="number"
@@ -111,6 +112,8 @@ export const EditCreditNoteForm = ({ creditNote, customer: initialCustomer, onSu
               />
             </div>
           </div>
+
+          <NoteBreakdown amount={formData.amount} rate={formData.gst_percentage} />
 
           <div>
             <Label htmlFor="reason">Reason *</Label>

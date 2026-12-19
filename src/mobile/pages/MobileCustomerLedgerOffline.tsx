@@ -1,3 +1,4 @@
+import { NoteBreakdown } from '@/components/NoteBreakdown';
 import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { LedgerBillLink } from '@/components/LedgerBillLink';
 import { ExcelButton } from '@/components/ExcelButton';
@@ -20,7 +21,9 @@ import { reportPages } from '@/lib/exports/reportPages';
 import { supabase } from '@/integrations/supabase/client';
 import { combinedLedgerDetails } from '@/services/combinedLedgerDetails';
 
+type LedgerNote = { amount: number; gst_percentage?: number | null };
 interface CustomerLedgerEntry {
+  fullData?: { creditNote?: LedgerNote; debitNote?: LedgerNote };
   id: string;
   quantity?: number | null;
   rate?: number | null;
@@ -364,6 +367,7 @@ const MobileCustomerLedgerOffline: React.FC = () => {
                             </div>
                             <div className="text-sm text-muted-foreground">
                               {entry.description}
+                              <NoteBreakdown note={entry.fullData?.creditNote ?? entry.fullData?.debitNote} />
                             </div>
                             {(entry.quantity !== undefined && entry.quantity !== null || entry.rate !== undefined && entry.rate !== null) && (
                               <div className="flex gap-3 text-xs font-medium text-muted-foreground mt-1">

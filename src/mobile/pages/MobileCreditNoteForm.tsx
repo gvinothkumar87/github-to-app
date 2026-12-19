@@ -1,3 +1,4 @@
+import { NoteBreakdown } from '@/components/NoteBreakdown';
 import { NotePartySelect, notePartyFields, type NoteParty } from '@/components/forms/NotePartySelect';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -203,7 +204,7 @@ export const MobileCreditNoteForm = () => {
 
               <div>
                 <Label htmlFor="amount">
-                  {language === 'english' ? 'Amount *' : 'தொகை *'}
+                  {language === 'english' ? 'Total (including GST) *' : 'மொத்தம் (GST உட்பட) *'}
                 </Label>
                 <Input
                   id="amount"
@@ -228,6 +229,8 @@ export const MobileCreditNoteForm = () => {
                   onChange={(e) => setFormData(prev => ({ ...prev, gst_percentage: e.target.value }))}
                 />
               </div>
+
+              <NoteBreakdown amount={formData.amount} rate={formData.gst_percentage} tamil={language !== 'english'} />
 
               <div>
                 <Label htmlFor="reason">

@@ -1,3 +1,4 @@
+import { NoteBreakdown } from '@/components/NoteBreakdown';
 import { NotePartySelect, notePartyFields, type NoteParty } from '@/components/forms/NotePartySelect';
 import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
@@ -286,7 +287,7 @@ const DebitNoteForm = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="amount">Amount *</Label>
+              <Label htmlFor="amount">Total (including GST) *</Label>
               <Input
                 id="amount"
                 type="number"
@@ -311,6 +312,8 @@ const DebitNoteForm = () => {
               />
             </div>
           </div>
+
+          <NoteBreakdown amount={formData.amount} rate={formData.gst_percentage} />
 
           <div>
             <Label htmlFor="reason">Reason *</Label>

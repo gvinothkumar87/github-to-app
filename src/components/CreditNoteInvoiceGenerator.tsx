@@ -9,7 +9,7 @@ import { Download, FileText, Printer, Zap, XCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { COMPANY_SETTINGS_PUBLIC_COLUMNS } from '@/types/company';
 import { useState, useEffect } from 'react';
-import { printNote } from '@/utils/notePrintTemplate';
+import { noteTax, printNote } from '@/utils/notePrintTemplate';
 import { einvoiceService } from '@/services/einvoiceService';
 import { useToast } from '@/hooks/use-toast';
 import QRCodeLib from 'qrcode';
@@ -140,19 +140,7 @@ export const CreditNoteInvoiceGenerator = ({ creditNote, customer, item, onClose
 
   const getDefaultCompanyDetails = (_locationCode = '') => null;
 
-  const calculateGST = (amount: number, gstPercentage: number = 18) => {
-    const taxableAmount = amount / (1 + gstPercentage / 100);
-    const gstAmount = amount - taxableAmount;
-    const cgstAmount = gstAmount / 2;
-    const sgstAmount = gstAmount / 2;
-    return {
-      taxableAmount: Number(taxableAmount.toFixed(2)),
-      gstAmount: Number(gstAmount.toFixed(2)),
-      cgstAmount: Number(cgstAmount.toFixed(2)),
-      sgstAmount: Number(sgstAmount.toFixed(2)),
-      totalAmount: amount
-    };
-  };
+  const tax = noteTax({ type: 'CRN', note: currentNote, company: companySettings ?? {}, customer, item });
 
   // ─── E-Invoice Generation ─────────────────────────────────────────────────
   const handleGenerateEInvoice = async () => {
@@ -248,9 +236,9 @@ export const CreditNoteInvoiceGenerator = ({ creditNote, customer, item, onClose
       DocDtls: { Typ: 'CRN', No: currentNote.note_no, Dt: new Date(currentNote.note_date).toISOString().split('T')[0].split('-').reverse().join('/') },
       SellerDtls: { Gstin: companySettings.gstin, LglNm: companySettings.company_name, Addr1: companySettings.address_line1, Addr2: companySettings.address_line2 || null, Loc: companySettings.locality, Pin: companySettings.pin_code ? parseInt(companySettings.pin_code.toString()) : null, Stcd: companySettings.state_code || '33', Ph: companySettings.phone || null, Em: companySettings.email || null },
       BuyerDtls: { Gstin: customer.gstin || null, LglNm: customer.name_english, Addr1: buyerAddr1, Addr2: buyerAddr2 || null, Loc: buyerLoc, Pin: customer.pin_code ? parseInt(customer.pin_code.toString()) : null, Pos: customer.place_of_supply || customer.state_code || '33', Stcd: customer.state_code || '33', Ph: customer.phone || null, Em: customer.email || null },
-      ValDtls: { AssVal: calculateGST(currentNote.amount, currentNote.gst_percentage).taxableAmount, IgstVal: 0, CgstVal: calculateGST(currentNote.amount, currentNote.gst_percentage).cgstAmount, SgstVal: calculateGST(currentNote.amount, currentNote.gst_percentage).sgstAmount, CesVal: 0, StCesVal: 0, Discount: 0, OthChrg: 0, RndOffAmt: 0, TotInvVal: currentNote.amount },
+      ValDtls: { AssVal: tax.taxable, IgstVal: tax.igst, CgstVal: tax.cgst, SgstVal: tax.sgst, CesVal: 0, StCesVal: 0, Discount: 0, OthChrg: 0, RndOffAmt: tax.roundOff, TotInvVal: currentNote.amount },
       RefDtls: { InvRm: 'NICGEPP' },
-      ItemList: [{ SlNo: '1', PrdDesc: item.name_english || 'Product', IsServc: 'N', HsnCd: item.hsn_no || '', Qty: 1, FreeQty: 0, Unit: item.unit || 'NOS', UnitPrice: calculateGST(currentNote.amount, currentNote.gst_percentage).taxableAmount, TotAmt: calculateGST(currentNote.amount, currentNote.gst_percentage).taxableAmount, Discount: 0, PreTaxVal: 0, AssAmt: calculateGST(currentNote.amount, currentNote.gst_percentage).taxableAmount, GstRt: currentNote.gst_percentage || 5, IgstAmt: 0, CgstAmt: calculateGST(currentNote.amount, currentNote.gst_percentage).cgstAmount, SgstAmt: calculateGST(currentNote.amount, currentNote.gst_percentage).sgstAmount, CesRt: 0, CesAmt: 0, CesNonAdvlAmt: 0, StateCesRt: 0, StateCesAmt: 0, StateCesNonAdvlAmt: 0, OthChrg: 0, TotItemVal: currentNote.amount }]
+      ItemList: [{ SlNo: '1', PrdDesc: item.name_english || 'Product', IsServc: 'N', HsnCd: item.hsn_no || '', Qty: 1, FreeQty: 0, Unit: item.unit || 'NOS', UnitPrice: tax.taxable, TotAmt: tax.taxable, Discount: 0, PreTaxVal: 0, AssAmt: tax.taxable, GstRt: tax.rate, IgstAmt: tax.igst, CgstAmt: tax.cgst, SgstAmt: tax.sgst, CesRt: 0, CesAmt: 0, CesNonAdvlAmt: 0, StateCesRt: 0, StateCesAmt: 0, StateCesNonAdvlAmt: 0, OthChrg: 0, TotItemVal: tax.itemTotal }]
     };
     if (currentNote.irn) (eInvoiceData as any).IRN = currentNote.irn;
     const blob = new Blob([JSON.stringify([eInvoiceData], (k, v) => (v === '' || v === null) ? undefined : v, 2)], { type: 'application/json' });
@@ -364,22 +352,29 @@ export const CreditNoteInvoiceGenerator = ({ creditNote, customer, item, onClose
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
                       <p>Taxable Amount:</p>
-                      <p>CGST @ {((currentNote.gst_percentage || 18) / 2).toFixed(1)}%:</p>
-                      <p>SGST @ {((currentNote.gst_percentage || 18) / 2).toFixed(1)}%:</p>
-                      <p>GST Amount:</p>
+                      {tax.interstate ? <p>IGST @ {tax.rate}%</p> : <>
+                        <p>CGST @ {tax.rate / 2}%</p>
+                        <p>SGST @ {tax.rate / 2}%</p>
+                      </>}
+                      {tax.roundOff !== 0 && <p>Round off</p>}
                     </div>
                     <div className="text-right">
-                      <p>₹{calculateGST(currentNote.amount, currentNote.gst_percentage).taxableAmount.toFixed(2)}</p>
-                      <p>₹{calculateGST(currentNote.amount, currentNote.gst_percentage).cgstAmount.toFixed(2)}</p>
-                      <p>₹{calculateGST(currentNote.amount, currentNote.gst_percentage).sgstAmount.toFixed(2)}</p>
-                      <p>₹{calculateGST(currentNote.amount, currentNote.gst_percentage).gstAmount.toFixed(2)}</p>
+                      <p>₹{tax.taxable.toFixed(2)}</p>
+                      {tax.interstate ? <p>₹{tax.igst.toFixed(2)}</p> : <>
+                        <p>₹{tax.cgst.toFixed(2)}</p>
+                        <p>₹{tax.sgst.toFixed(2)}</p>
+                      </>}
+                      {tax.roundOff !== 0 && <p>₹{tax.roundOff.toFixed(2)}</p>}
                     </div>
                   </div>
                   <div className="border-t mt-2 pt-2">
                     <div className="grid grid-cols-2 gap-4 font-bold text-lg">
-                      <p>Total Amount:</p>
+                      <p>Total (incl. GST)</p>
                       <p className="text-right">₹{currentNote.amount.toFixed(2)}</p>
                     </div>
+                    <p className="text-right text-sm text-muted-foreground">
+                      Includes ₹{tax.included.toFixed(2)} GST at {tax.rate}% after rounding
+                    </p>
                   </div>
                 </div>
               </div>

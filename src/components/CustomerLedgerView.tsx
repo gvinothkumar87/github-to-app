@@ -1,3 +1,4 @@
+import { NoteBreakdown } from '@/components/NoteBreakdown';
 import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { LedgerBillLink } from '@/components/LedgerBillLink';
 import { ExcelButton } from '@/components/ExcelButton';
@@ -492,6 +493,7 @@ export const CustomerLedgerView = () => {
                       </TableCell>
                       <TableCell>
                         {canPrint(entry.fullData) ? <LedgerBillLink entry={entry} /> : entry.description || "-"}
+                        <NoteBreakdown note={entry.fullData?.creditNote ?? entry.fullData?.debitNote} tamil={language !== "english"} />
                       </TableCell>
                       <TableCell className="text-right">
                         {entry.quantity !== undefined && entry.quantity !== null ? `${entry.quantity} KG` : '-'}

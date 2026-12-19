@@ -15,10 +15,14 @@ export interface NotePrintData {
   customer: NotePrintParty; item: { name_english: string; hsn_no?: string }; qrCodeDataUrl?: string;
 }
 const escape = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+export function splitNoteTotal(amount: number, rate: number) {
+  const taxable = Math.round(amount / (1 + rate / 100) * 100) / 100;
+  return { taxable, included: Math.round((amount - taxable) * 100) / 100 };
+}
+
 export function noteTax(data: NotePrintData) {
   const rate = data.note.gst_percentage ?? 18;
-  const taxable = Math.round(data.note.amount / (1 + rate / 100) * 100) / 100;
-  const tax = Math.round((data.note.amount - taxable) * 100) / 100;
+  const { taxable, included: tax } = splitNoteTotal(data.note.amount, rate);
   const interstate = (data.customer.place_of_supply || data.customer.state_code || data.customer.gstin?.slice(0, 2)) !== (data.company.state_code || data.company.gstin?.slice(0, 2));
   // Round each half-rate identically; allocating a residual paisa to SGST
   // makes the IRP reject the note with error 2227.
@@ -28,7 +32,7 @@ export function noteTax(data: NotePrintData) {
   const totalTax = Math.round((cgst + sgst + igst) * 100) / 100;
   const itemTotal = Math.round((taxable + totalTax) * 100) / 100;
   const roundOff = Math.round((data.note.amount - itemTotal) * 100) / 100;
-  return { rate, taxable, tax: totalTax, interstate, cgst, sgst, igst, itemTotal, roundOff };
+  return { rate, taxable, tax: totalTax, included: tax, interstate, cgst, sgst, igst, itemTotal, roundOff };
 }
 export function buildNotePrintHtml(data: NotePrintData) {
   const { note, company, customer, item } = data;

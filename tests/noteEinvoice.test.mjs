@@ -80,3 +80,19 @@ for (const [noteType, table] of [['CRN', 'credit_notes'], ['DBN', 'debit_notes']
     });
   }
 }
+
+for (const type of ['CRN', 'DBN']) {
+  test(type + ' keeps the entered total inclusive of GST after rounding', () => {
+    const data = { type, company, customer, item, note: { ...note, amount: 10000, gst_percentage: 5 } };
+    const result = noteTax(data);
+    assert.equal(result.taxable, 9523.81);
+    assert.equal(result.included, 476.19);
+    assert.equal(result.cgst, 238.10);
+    assert.equal(result.sgst, 238.10);
+    assert.equal(result.roundOff, -0.01);
+    assert.equal(result.itemTotal + result.roundOff, 10000);
+    const exempt = noteTax({ ...data, note: { ...data.note, gst_percentage: 0 } });
+    assert.equal(exempt.taxable, 10000);
+    assert.equal(exempt.included, 0);
+  });
+}

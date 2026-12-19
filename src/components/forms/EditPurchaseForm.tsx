@@ -1,3 +1,5 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +33,7 @@ export const EditPurchaseForm = ({ purchase, supplier, item, onSuccess, onCancel
     const fetchSuppliersAndItems = async () => {
       try {
         const [suppRes, itemRes] = await Promise.all([
-          supabase.from('suppliers').select('*').eq('is_active', true).order('name_english'),
+          reportPages(supabase.from('suppliers').select('*').order('name_english').order('id')),
           supabase.from('items').select('*').eq('is_active', true).order('name_english')
         ]);
         if (suppRes.data) setSuppliers(suppRes.data);
@@ -130,18 +132,18 @@ export const EditPurchaseForm = ({ purchase, supplier, item, onSuccess, onCancel
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <Label htmlFor="supplier_id">{language === 'english' ? 'Supplier *' : 'சப்ளையர் *'}</Label>
-              <Select value={selectedSupplierId} onValueChange={setSelectedSupplierId}>
+              <PartySelect role="supplier" value={selectedSupplierId} onValueChange={setSelectedSupplierId}>
                 <SelectTrigger className="w-full mt-1">
                   <SelectValue placeholder="Select Supplier" />
                 </SelectTrigger>
                 <SelectContent>
                   {suppliers.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
+                    <PartyOption party={s} key={s.id} value={s.id}>
                       {getDisplayName(s)} ({s.code})
-                    </SelectItem>
+                    </PartyOption>
                   ))}
                 </SelectContent>
-              </Select>
+              </PartySelect>
             </div>
 
             <div>

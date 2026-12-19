@@ -1,6 +1,7 @@
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getPartyDisplayName } from '@/utils/partyDisplayName';
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -138,13 +139,13 @@ const MobileTransitList: React.FC = () => {
 
         <div>
           <label htmlFor="transit-customer" className="text-sm font-medium">{language === 'english' ? 'Select Customer' : 'வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்'}</label>
-          <Select value={customerFilter} onValueChange={setCustomerFilter}>
+          <PartySelect role="customer" allowDisabled value={customerFilter} onValueChange={setCustomerFilter}>
             <SelectTrigger id="transit-customer"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{language === 'english' ? 'All Customers' : 'அனைத்து வாடிக்கையாளர்கள்'}</SelectItem>
-              {customers.map((customer: any) => <SelectItem key={customer.id} value={customer.id}>{getPartyDisplayName(customer, getDisplayName)} ({customer.code})</SelectItem>)}
+              {customers.map((customer: any) => <PartyOption party={customer} key={customer.id} value={customer.id}>{getPartyDisplayName(customer, getDisplayName)} ({customer.code})</PartyOption>)}
             </SelectContent>
-          </Select>
+          </PartySelect>
         </div>
 
         <ExcelButton title="Transit logbook" disabled={loading || !filteredEntries.length} report={() => ({

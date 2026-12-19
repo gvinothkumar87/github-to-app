@@ -1,3 +1,4 @@
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
 import { reportPages } from '@/lib/exports/reportPages';
@@ -215,7 +216,7 @@ export const SalesLedgerView: React.FC = () => {
             {/* Customer Filter */}
             <div className="space-y-2">
               <Label>{language === 'english' ? 'Customer' : 'வாடிக்கையாளர்'}</Label>
-              <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
+              <PartySelect role="customer" allowDisabled value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                 <SelectTrigger>
                   <SelectValue placeholder={language === 'english' ? 'Select Customer' : 'வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்'} />
                 </SelectTrigger>
@@ -224,12 +225,12 @@ export const SalesLedgerView: React.FC = () => {
                     {language === 'english' ? 'All Customers' : 'அனைத்து வாடிக்கையாளர்கள்'}
                   </SelectItem>
                   {customers.map((customer) => (
-                    <SelectItem key={customer.id} value={customer.id}>
+                    <PartyOption party={customer} key={customer.id} value={customer.id}>
                       {getCustomerName(customer)} ({customer.code})
-                    </SelectItem>
+                    </PartyOption>
                   ))}
                 </SelectContent>
-              </Select>
+              </PartySelect>
             </div>
 
             {/* Item Filter */}

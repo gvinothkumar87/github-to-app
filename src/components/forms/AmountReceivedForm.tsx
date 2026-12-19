@@ -1,3 +1,5 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -36,11 +38,7 @@ export const AmountReceivedForm = ({ onSuccess, onCancel }: AmountReceivedFormPr
   }, []);
 
   const fetchCustomers = async () => {
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('is_active', true)
-      .order('name_english', { ascending: true });
+    const { data, error } = await reportPages(supabase.from('customers').select('*').order('name_english').order('id'));
 
     if (error) {
       toast({
@@ -263,18 +261,18 @@ export const AmountReceivedForm = ({ onSuccess, onCancel }: AmountReceivedFormPr
             <Label htmlFor="customer">
               {language === 'english' ? 'Customer' : 'வாடிக்கையாளர்'}
             </Label>
-            <Select value={selectedCustomerId} onValueChange={handleCustomerChange}>
+            <PartySelect role="customer" value={selectedCustomerId} onValueChange={handleCustomerChange}>
               <SelectTrigger>
                 <SelectValue placeholder={language === 'english' ? 'Choose customer...' : 'வாடிக்கையாளரை தேர்ந்தெடுக்கவும்...'} />
               </SelectTrigger>
               <SelectContent>
                 {customers.map((customer) => (
-                  <SelectItem key={customer.id} value={customer.id}>
+                  <PartyOption party={customer} key={customer.id} value={customer.id}>
                     {getDisplayName(customer)} {customer.code && `(${customer.code})`}
-                  </SelectItem>
+                  </PartyOption>
                 ))}
               </SelectContent>
-            </Select>
+            </PartySelect>
             
             {selectedCustomerId && (
               <div className="mt-2 p-3 bg-muted rounded-lg">

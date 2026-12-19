@@ -1,4 +1,4 @@
-import { isActiveParty } from '@/utils/partyStatus';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -30,7 +30,7 @@ const MobileOutwardEntryForm: React.FC = () => {
 
   const [loading, setLoading] = useState(false);
 
-  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true });
+  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true, allReportRows: true });
   const { data: items } = useEnhancedOfflineData('offline_items', [], { autoSync: true });
   const { create: createEntry } = useEnhancedOfflineData('offline_outward_entries', [], { autoSync: true });
 
@@ -271,18 +271,18 @@ const MobileOutwardEntryForm: React.FC = () => {
                 <Label htmlFor="customer_id">
                   {language === 'english' ? 'Customer' : 'வாடிக்கையாளர்'} *
                 </Label>
-                <Select value={formData.customer_id} onValueChange={(value) => setFormData({ ...formData, customer_id: value })}>
+                <PartySelect role="customer" value={formData.customer_id} onValueChange={(value) => setFormData({ ...formData, customer_id: value })}>
                   <SelectTrigger>
                     <SelectValue placeholder={language === 'english' ? 'Select customer' : 'வாடிக்கையாளரை தேர்ந்தெடுக்கவும்'} />
                   </SelectTrigger>
                   <SelectContent>
-                    {customers.filter(isActiveParty).map((customer: any) => (
-                      <SelectItem key={customer.id} value={customer.id}>
+                    {customers.map((customer: any) => (
+                      <PartyOption party={customer} key={customer.id} value={customer.id}>
                         {customer.nickname?.trim() || getDisplayName(customer)} ({customer.code})
-                      </SelectItem>
+                      </PartyOption>
                     ))}
                   </SelectContent>
-                </Select>
+                </PartySelect>
               </div>
 
               <div>

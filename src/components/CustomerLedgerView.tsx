@@ -1,3 +1,4 @@
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { LedgerBillLink } from '@/components/LedgerBillLink';
 import { ExcelButton } from '@/components/ExcelButton';
 import { ledgerReport } from '@/lib/exports/partyLedgerExcel';
@@ -10,7 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
@@ -314,18 +315,18 @@ export const CustomerLedgerView = () => {
               <Label htmlFor="customer">
                 {language === 'english' ? 'Customer' : 'வாடிக்கையாளர்'}
               </Label>
-              <Select value={selectedCustomerId} onValueChange={id => { setOffset(0); setSelectedCustomerId(id); }}>
+              <PartySelect role="customer" allowDisabled value={selectedCustomerId} onValueChange={id => { setOffset(0); setSelectedCustomerId(id); }}>
                 <SelectTrigger>
                   <SelectValue placeholder={language === 'english' ? 'Choose customer...' : 'வாடிக்கையாளரை தேர்ந்தெடுக்கவும்...'} />
                 </SelectTrigger>
                 <SelectContent>
                   {customers.map((customer) => (
-                    <SelectItem key={customer.id} value={customer.id}>
+                    <PartyOption party={customer} key={customer.id} value={customer.id}>
                       {getDisplayName(customer)} {customer.code && `(${customer.code})`}
-                    </SelectItem>
+                    </PartyOption>
                   ))}
                 </SelectContent>
-              </Select>
+              </PartySelect>
             </div>
 
             <div>

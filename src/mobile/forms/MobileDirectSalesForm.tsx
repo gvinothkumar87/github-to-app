@@ -1,3 +1,5 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { SaleConfirmationDialog } from '@/components/SaleConfirmationDialog';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -73,11 +75,7 @@ const MobileDirectSalesForm: React.FC = () => {
 
   const fetchCustomers = async () => {
     try {
-      const { data, error } = await supabase
-        .from('customers')
-        .select('*')
-        .eq('is_active', true)
-        .order('name_english');
+      const { data, error } = await reportPages(supabase.from('customers').select('*').order('name_english').order('id'));
 
       if (error) throw error;
       setCustomers(data || []);
@@ -367,18 +365,18 @@ const MobileDirectSalesForm: React.FC = () => {
           <CardContent className="p-4 space-y-4">
             <div className="space-y-2">
               <Label>{language === 'english' ? 'Customer *' : 'வாடிக்கையாளர் *'}</Label>
-              <Select value={selectedCustomer} onValueChange={setSelectedCustomer}>
+              <PartySelect role="customer" value={selectedCustomer} onValueChange={setSelectedCustomer}>
                 <SelectTrigger>
                   <SelectValue placeholder={language === 'english' ? 'Select customer' : 'வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்'} />
                 </SelectTrigger>
                 <SelectContent>
                   {customers.map((customer) => (
-                    <SelectItem key={customer.id} value={customer.id}>
+                    <PartyOption party={customer} key={customer.id} value={customer.id}>
                       {getDisplayName(customer)} ({customer.code})
-                    </SelectItem>
+                    </PartyOption>
                   ))}
                 </SelectContent>
-              </Select>
+              </PartySelect>
             </div>
 
             {/* Line Items Section */}

@@ -1,3 +1,4 @@
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { LedgerBillLink } from '@/components/LedgerBillLink';
 import { ExcelButton } from '@/components/ExcelButton';
 import { ledgerReport } from '@/lib/exports/partyLedgerExcel';
@@ -7,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, Filter, Receipt, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
 import { format } from 'date-fns';
@@ -225,18 +226,18 @@ const MobileCustomerLedgerOffline: React.FC = () => {
           <div className="space-y-4">
             <div>
               <Label>Customer</Label>
-              <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
+              <PartySelect role="customer" allowDisabled value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                 <SelectTrigger className="h-10">
                   <SelectValue placeholder="Choose customer..." />
                 </SelectTrigger>
                 <SelectContent>
                   {customers.map((customer: any) => (
-                    <SelectItem key={customer.id} value={customer.id}>
+                    <PartyOption party={customer} key={customer.id} value={customer.id}>
                       {customer.name_english} {customer.code && `(${customer.code})`}
-                    </SelectItem>
+                    </PartyOption>
                   ))}
                 </SelectContent>
-              </Select>
+              </PartySelect>
             </div>
 
             {showFilters && selectedCustomerId && (

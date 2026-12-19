@@ -1,3 +1,5 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { calculateMamul, checkMamulReceipt } from '@/services/mamulReceipt';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -75,7 +77,7 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
     const fetchCustomersAndItems = async () => {
       try {
         const [custRes, itemRes] = await Promise.all([
-          supabase.from('customers').select('*').eq('is_active', true).order('name_english'),
+          reportPages(supabase.from('customers').select('*').order('name_english').order('id')),
           supabase.from('items').select('*').eq('is_active', true).order('name_english')
         ]);
         if (custRes.data) {
@@ -368,7 +370,7 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
                 <Label htmlFor="customerSelect" className="text-xs font-medium">
                   {language === 'english' ? 'Customer / Supplier *' : 'வாடிக்கையாளர் / சப்ளையர் *'}
                 </Label>
-                <Select value={selectedCustomerId} onValueChange={id => { setSelectedCustomerId(id); setShipToAddressId(null); }}>
+                <PartySelect role="customer" value={selectedCustomerId} onValueChange={id => { setSelectedCustomerId(id); setShipToAddressId(null); }}>
                   <SelectTrigger id="customerSelect" className="w-full mt-1 bg-background">
                     <SelectValue placeholder={language === 'english' ? 'Select customer' : 'வாடிக்கையாளரை தேர்ந்தெடுக்கவும்'}>
                       {currentCustomer ? `${getDisplayName(currentCustomer)} (${currentCustomer.code})` : undefined}
@@ -376,12 +378,12 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
                   </SelectTrigger>
                   <SelectContent className="max-h-72">
                     {selectableCustomers.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
+                      <PartyOption party={c} key={c.id} value={c.id}>
                         {getDisplayName(c)} ({c.code})
-                      </SelectItem>
+                      </PartyOption>
                     ))}
                   </SelectContent>
-                </Select>
+                </PartySelect>
               </div>
 
             </div>

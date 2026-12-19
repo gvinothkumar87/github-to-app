@@ -1,3 +1,4 @@
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { LedgerBillLink } from '@/components/LedgerBillLink';
 import { ExcelButton } from '@/components/ExcelButton';
 import { ledgerReport } from '@/lib/exports/partyLedgerExcel';
@@ -5,7 +6,7 @@ import { reportPages } from '@/lib/exports/reportPages';
 import { useState, useEffect } from "react";
 import { CombinedPartyLedger } from './CombinedPartyLedger';
 import { supabase } from "@/integrations/supabase/client";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
@@ -105,18 +106,18 @@ export function SupplierLedgerView() {
         <CardContent>
           <div className="space-y-4">
             <div>
-              <Select value={selectedSupplier} onValueChange={setSelectedSupplier}>
+              <PartySelect role="supplier" allowDisabled value={selectedSupplier} onValueChange={setSelectedSupplier}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select a supplier" />
                 </SelectTrigger>
                 <SelectContent>
                   {suppliers.map((supplier) => (
-                    <SelectItem key={supplier.id} value={supplier.id}>
+                    <PartyOption party={supplier} key={supplier.id} value={supplier.id}>
                       {getDisplayName(supplier)} - {supplier.code}
-                    </SelectItem>
+                    </PartyOption>
                   ))}
                 </SelectContent>
-              </Select>
+              </PartySelect>
             </div>
 
             {selectedSupplier && <CombinedPartyLedger role="supplier" id={selectedSupplier} />}

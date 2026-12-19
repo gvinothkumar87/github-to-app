@@ -1,3 +1,6 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { usePartyVisibility } from '@/components/PartySelect';
+import { isActiveParty } from '@/utils/partyStatus';
 import { PartyStatusButton } from '@/components/PartyStatusButton';
 import { PageLayout } from "@/components/PageLayout";
 import { SupplierForm } from "@/components/forms/SupplierForm";
@@ -12,6 +15,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Supplier } from "@/types";
 
 export default function Suppliers() {
+  const directory = usePartyVisibility('supplier');
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("list");
@@ -20,10 +24,7 @@ export default function Suppliers() {
 
   const fetchSuppliers = async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("suppliers")
-      .select("*")
-      .order("name_english");
+    const { data } = await reportPages(supabase.from('suppliers').select('*').order('name_english').order('id'));
     
     if (data) setSuppliers(data);
     setLoading(false);
@@ -66,7 +67,8 @@ export default function Suppliers() {
           <TabsContent value="list">
             <Card>
               <CardHeader>
-                <CardTitle>All Suppliers</CardTitle>
+                <CardTitle>Suppliers</CardTitle>
+                {directory.checkbox}
               </CardHeader>
               <CardContent>
                 {loading ? (
@@ -87,7 +89,7 @@ export default function Suppliers() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {suppliers.map((supplier) => (
+                      {suppliers.filter(s => directory.showDisabled || isActiveParty(s)).map((supplier) => (
                         <TableRow key={supplier.id}>
                           <TableCell>{supplier.code}</TableCell>
                           <TableCell>{getDisplayName(supplier)}</TableCell>

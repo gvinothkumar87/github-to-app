@@ -1,15 +1,18 @@
+import { usePartyVisibility } from '@/components/PartySelect';
+import { isActiveParty } from '@/utils/partyStatus';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 export type PartyRole = 'customer' | 'supplier';
-type Option = { id: string; code: string; name_english: string; gstin: string | null };
+type Option = { is_active: boolean; id: string; code: string; name_english: string; gstin: string | null };
 
 export function usePartyRole(role: PartyRole, id?: string) {
   const { language } = useLanguage();
   const english = language === 'english';
   const opposite = role === 'customer' ? 'supplier' : 'customer';
   const table = role === 'customer' ? 'suppliers' : 'customers';
+  const visibility = usePartyVisibility(opposite);
   const [linked, setLinked] = useState<Option>();
   const [both, setBoth] = useState(false);
   const [choice, setChoice] = useState('');
@@ -29,7 +32,7 @@ export function usePartyRole(role: PartyRole, id?: string) {
       if (!active) return;
       if (result.error) return setError('Could not check the linked party. Single-role edits are still available.');
       if (!result.data) return;
-      const other = await supabase.from(table).select('id,code,name_english,gstin')
+      const other = await supabase.from(table).select('id,code,name_english,gstin,is_active')
         .eq('id',role === 'customer' ? result.data.supplier_id : result.data.customer_id).single();
       if (active && other.data) setLinked(other.data);
     }
@@ -53,7 +56,7 @@ export function usePartyRole(role: PartyRole, id?: string) {
         if (data.length < 500) break;
       }
       for (;;) {
-        const {data,error} = await supabase.from(table).select('id,code,name_english,gstin')
+        const {data,error} = await supabase.from(table).select('id,code,name_english,gstin,is_active')
           .order('name_english').order('id').range(all.length,all.length+499);
         if (!active) return;
         if (error) return setError(error.message);
@@ -91,8 +94,13 @@ export function usePartyRole(role: PartyRole, id?: string) {
         value={choice} onChange={e => setChoice(e.target.value)}>
         <option value="">Choose a {opposite} record</option>
         <option value="new">Create a new {opposite} with these details</option>
-        {options.map(o => <option key={o.id} value={o.id}>{o.name_english} · {o.code} {o.gstin}</option>)}
+        {options.filter(o => visibility.showDisabled || isActiveParty(o) || o.id === choice).map(o => (
+          <option key={o.id} value={o.id}>
+            {o.name_english} · {o.code} {o.gstin} {!isActiveParty(o) && '(' + visibility.disabledLabel + ')'}
+          </option>
+        ))}
       </select>
+      {visibility.checkbox}
       <p className="text-muted-foreground">{choice === 'new'
         ? 'The new ' + opposite + ' starts with ₹0. The opening balance is counted once.'
         : 'Link an existing record to include its history and opening balance. Both records keep their own details.'}</p>

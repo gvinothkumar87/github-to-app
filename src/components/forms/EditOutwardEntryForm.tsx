@@ -1,3 +1,5 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { getPartyDisplayName } from '@/utils/partyDisplayName';
 import { calculateMamul, checkMamulReceipt } from '@/services/mamulReceipt';
 import { useState, useEffect } from 'react';
@@ -44,7 +46,7 @@ export const EditOutwardEntryForm = ({ outwardEntry, customer, item, onSuccess, 
     const fetchCustomersAndItems = async () => {
       try {
         const [custRes, itemRes] = await Promise.all([
-          supabase.from('customers').select('*').eq('is_active', true).order('name_english'),
+          reportPages(supabase.from('customers').select('*').order('name_english').order('id')),
           supabase.from('items').select('*').eq('is_active', true).order('name_english')
         ]);
         if (custRes.data) {
@@ -229,7 +231,7 @@ export const EditOutwardEntryForm = ({ outwardEntry, customer, item, onSuccess, 
                 <Label htmlFor="customerSelect" className="text-xs font-medium">
                   {language === 'english' ? 'Customer / Supplier *' : 'வாடிக்கையாளர் / சப்ளையர் *'}
                 </Label>
-                <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
+                <PartySelect role="customer" value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                   <SelectTrigger id="customerSelect" className="w-full bg-background mt-1">
                     <SelectValue placeholder={language === 'english' ? 'Select customer' : 'வாடிக்கையாளரை தேர்ந்தெடுக்கவும்'}>
                       {currentCustomer ? `${getPartyDisplayName(currentCustomer, getDisplayName)} (${currentCustomer.code})` : undefined}
@@ -237,12 +239,12 @@ export const EditOutwardEntryForm = ({ outwardEntry, customer, item, onSuccess, 
                   </SelectTrigger>
                   <SelectContent className="max-h-72">
                     {selectableCustomers.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
+                      <PartyOption party={c} key={c.id} value={c.id}>
                         {getPartyDisplayName(c, getDisplayName)} ({c.code})
-                      </SelectItem>
+                      </PartyOption>
                     ))}
                   </SelectContent>
-                </Select>
+                </PartySelect>
               </div>
               <div>
                 <Label htmlFor="itemSelect" className="text-xs font-medium">

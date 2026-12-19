@@ -1,3 +1,5 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { getPartyDisplayName } from '@/utils/partyDisplayName';
 import { SaleConfirmationDialog } from '@/components/SaleConfirmationDialog';
 import { useState, useEffect } from 'react';
@@ -48,7 +50,7 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
     fetchCompletedEntries();
     const fetchOptions = async () => {
       const [customerResult, itemResult] = await Promise.all([
-        supabase.from('customers').select('*').eq('is_active', true).order('name_english'),
+        reportPages(supabase.from('customers').select('*').order('name_english').order('id')),
         supabase.from('items').select('*').eq('is_active', true).order('name_english'),
       ]);
       if (customerResult.error || itemResult.error) {
@@ -99,7 +101,7 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
 
       // Filter out entries that have already been converted to sales
       const soldEntryIds = new Set(sales?.map(s => s.outward_entry_id) || []);
-      const availableEntries = (entries || []).filter(entry => !soldEntryIds.has(entry.id) && entry.customers?.is_active === true);
+      const availableEntries = (entries || []).filter(entry => !soldEntryIds.has(entry.id) && entry.customers);
 
       setOutwardEntries(availableEntries as OutwardEntry[]);
     } catch (error: any) {
@@ -407,7 +409,7 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
             <Label htmlFor="outward-entry">
               {language === 'english' ? 'Select Outward Entry' : 'வெளிச்செல்லும் என்ட்ரியை தேர்ந்தெடுக்கவும்'}
             </Label>
-            <Select value={selectedEntry?.id || ''} disabled={!selectedProductId} onValueChange={(value) => {
+            <PartySelect role="customer" value={selectedEntry?.id || ''} disabled={!selectedProductId} onValueChange={(value) => {
               const entry = filteredOutwardEntries.find(e => e.id === value);
               setSelectedEntry(entry ? { ...entry } : null);
               setQuantity(entry ? String((entry.net_weight || 0) / (entry.items?.unit_weight || 1)) : '');
@@ -431,12 +433,12 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
               </SelectTrigger>
               <SelectContent>
                 {filteredOutwardEntries.map((entry) => (
-                  <SelectItem key={entry.id} value={entry.id}>
+                  <PartyOption party={entry.customers} key={entry.id} value={entry.id}>
                     S.No: {entry.serial_no} - {getPartyDisplayName(entry.customers!, getDisplayName)} - {getDisplayName(entry.items!)} ({entry.net_weight} KG)
-                  </SelectItem>
+                  </PartyOption>
                 ))}
               </SelectContent>
-            </Select>
+            </PartySelect>
           </div>
 
           {selectedProductId && filteredOutwardEntries.length === 0 && (
@@ -451,7 +453,7 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="sale-customer">{language === 'english' ? 'Customer *' : 'வாடிக்கையாளர் *'}</Label>
-                <Select value={selectedEntry.customer_id} onValueChange={id => {
+                <PartySelect role="customer" value={selectedEntry.customer_id} onValueChange={id => {
                   const customer = customers.find(c => c.id === id);
                   if (!customer) return;
                   setSelectedEntry({ ...selectedEntry, customer_id: id, customers: customer });
@@ -460,10 +462,14 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
                 }}>
                   <SelectTrigger id="sale-customer"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {selectedEntry.customers && !customers.some(c => c.id === selectedEntry.customer_id) && <SelectItem value={selectedEntry.customer_id}>{getDisplayName(selectedEntry.customers)}</SelectItem>}
-                    {customers.map(c => <SelectItem key={c.id} value={c.id}>{getDisplayName(c)} ({c.code})</SelectItem>)}
+                    {selectedEntry.customers && !customers.some(c => c.id === selectedEntry.customer_id) && (
+                      <PartyOption party={selectedEntry.customers} value={selectedEntry.customer_id}>
+                        {getDisplayName(selectedEntry.customers)}
+                      </PartyOption>
+                    )}
+                    {customers.map(c => <PartyOption party={c} key={c.id} value={c.id}>{getDisplayName(c)} ({c.code})</PartyOption>)}
                   </SelectContent>
-                </Select>
+                </PartySelect>
               </div>
               <div>
                 <Label htmlFor="sale-product">{language === 'english' ? 'Product *' : 'பொருள் *'}</Label>

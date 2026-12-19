@@ -1,3 +1,5 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { getPartyDisplayName } from '@/utils/partyDisplayName';
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
@@ -60,11 +62,7 @@ export const OutwardEntryForm: React.FC<OutwardEntryFormProps> = ({ onSuccess, o
   }, [locations]);
 
   const fetchCustomers = async () => {
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('is_active', true)
-      .order('name_english');
+    const { data, error } = await reportPages(supabase.from('customers').select('*').order('name_english').order('id'));
 
     if (error) {
       console.error('Error fetching customers:', error);
@@ -326,18 +324,18 @@ export const OutwardEntryForm: React.FC<OutwardEntryFormProps> = ({ onSuccess, o
               <Label htmlFor="customer_id">
                 {language === 'english' ? 'Customer' : 'வாடிக்கையாளர்'} *
               </Label>
-              <Select value={formData.customer_id} onValueChange={(value) => setFormData({ ...formData, customer_id: value })}>
+              <PartySelect role="customer" value={formData.customer_id} onValueChange={(value) => setFormData({ ...formData, customer_id: value })}>
                 <SelectTrigger>
                   <SelectValue placeholder={language === 'english' ? 'Select customer' : 'வாடிக்கையாளரை தேர்ந்தெடுக்கவும்'} />
                 </SelectTrigger>
                 <SelectContent>
                   {customers.map((customer) => (
-                    <SelectItem key={customer.id} value={customer.id}>
+                    <PartyOption party={customer} key={customer.id} value={customer.id}>
                       {getPartyDisplayName(customer, getDisplayName)} ({customer.code})
-                    </SelectItem>
+                    </PartyOption>
                   ))}
                 </SelectContent>
-              </Select>
+              </PartySelect>
             </div>
 
             <div>

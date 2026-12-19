@@ -1,4 +1,4 @@
-import { isActiveParty } from '@/utils/partyStatus';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { MobileLayout } from '../components/MobileLayout';
@@ -26,7 +26,7 @@ export const MobileEditSaleForm = () => {
   const [sale, setSale] = useState<any>(null);
 
   const { data: sales } = useEnhancedOfflineData('offline_sales');
-  const { data: customers } = useEnhancedOfflineData('offline_customers');
+  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true, allReportRows: true });
   const { data: items } = useEnhancedOfflineData('offline_items');
   const { data: outwardEntries } = useEnhancedOfflineData('offline_outward_entries');
   const { update } = useEnhancedOfflineData('offline_sales');
@@ -169,18 +169,18 @@ export const MobileEditSaleForm = () => {
                       <Label htmlFor="customerSelect" className="text-xs font-medium text-muted-foreground">
                         {language === 'english' ? 'Customer *' : 'வாடிக்கையாளர் *'}
                       </Label>
-                      <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
+                      <PartySelect role="customer" value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                         <SelectTrigger id="customerSelect" className="w-full bg-background mt-1 text-foreground">
                           <SelectValue placeholder="Select Customer" />
                         </SelectTrigger>
                         <SelectContent className="bg-popover text-popover-foreground">
-                          {customers.filter(isActiveParty).map((c: any) => (
-                            <SelectItem key={c.id} value={c.id}>
+                          {customers.map((c: any) => (
+                            <PartyOption party={c} key={c.id} value={c.id}>
                               {getDisplayName(c)} ({c.code})
-                            </SelectItem>
+                            </PartyOption>
                           ))}
                         </SelectContent>
-                      </Select>
+                      </PartySelect>
                     </div>
                     <div>
                       <Label htmlFor="itemSelect" className="text-xs font-medium text-muted-foreground">

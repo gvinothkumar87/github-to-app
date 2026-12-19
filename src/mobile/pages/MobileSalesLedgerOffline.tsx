@@ -1,3 +1,4 @@
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
 import React, { useState, useEffect } from 'react';
@@ -173,19 +174,19 @@ const MobileSalesLedgerOffline: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label>Customer</Label>
-                  <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
+                  <PartySelect role="customer" allowDisabled value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                     <SelectTrigger className="h-10">
                       <SelectValue placeholder="All Customers" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Customers</SelectItem>
                       {customers.map((customer) => (
-                        <SelectItem key={customer.id} value={customer.id}>
+                        <PartyOption party={customer} key={customer.id} value={customer.id}>
                           {customer.name_english} ({customer.code})
-                        </SelectItem>
+                        </PartyOption>
                       ))}
                     </SelectContent>
-                  </Select>
+                  </PartySelect>
                 </div>
 
                 <div>

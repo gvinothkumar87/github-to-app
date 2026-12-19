@@ -1,3 +1,5 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,11 +43,7 @@ export function PurchaseForm({ onSuccess, onCancel }: PurchaseFormProps) {
   }, []);
 
   const fetchSuppliers = async () => {
-    const { data } = await supabase
-      .from("suppliers")
-      .select("*")
-      .eq("is_active", true)
-      .order("name_english");
+    const { data } = await reportPages(supabase.from('suppliers').select('*').order('name_english').order('id'));
     
     if (data) setSuppliers(data);
   };
@@ -143,7 +141,7 @@ export function PurchaseForm({ onSuccess, onCancel }: PurchaseFormProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <Label htmlFor="supplier_id">Supplier *</Label>
-          <Select
+          <PartySelect role="supplier"
             value={formData.supplier_id}
             onValueChange={(value) => setFormData({ ...formData, supplier_id: value })}
             required
@@ -153,12 +151,12 @@ export function PurchaseForm({ onSuccess, onCancel }: PurchaseFormProps) {
             </SelectTrigger>
             <SelectContent>
               {suppliers.map((supplier) => (
-                <SelectItem key={supplier.id} value={supplier.id}>
+                <PartyOption party={supplier} key={supplier.id} value={supplier.id}>
                   {supplier.name_english}
-                </SelectItem>
+                </PartyOption>
               ))}
             </SelectContent>
-          </Select>
+          </PartySelect>
         </div>
 
         <div>

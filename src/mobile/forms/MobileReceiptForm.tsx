@@ -1,4 +1,4 @@
-import { isActiveParty } from '@/utils/partyStatus';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -28,7 +28,7 @@ interface ReceiptFormData {
 
 export const MobileReceiptForm: React.FC = () => {
   const { toast } = useToast();
-  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true });
+  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true, allReportRows: true });
   const { create: createReceipt } = useEnhancedOfflineData('offline_receipts', [], { autoSync: true });
   
   const [loading, setLoading] = useState(false);
@@ -137,7 +137,7 @@ export const MobileReceiptForm: React.FC = () => {
             {/* Customer Selection */}
             <div className="space-y-2">
               <Label htmlFor="customer_id">Customer *</Label>
-              <Select
+              <PartySelect role="customer"
                 value={formData.customer_id}
                 onValueChange={(value) => handleInputChange('customer_id', value)}
                 required
@@ -146,13 +146,13 @@ export const MobileReceiptForm: React.FC = () => {
                   <SelectValue placeholder="Select customer" />
                 </SelectTrigger>
                  <SelectContent>
-                   {customers.filter(isActiveParty).map((customer: any) => (
-                     <SelectItem key={customer.id} value={customer.id}>
+                   {customers.map((customer: any) => (
+                     <PartyOption party={customer} key={customer.id} value={customer.id}>
                        {customer.name_english} ({customer.code})
-                     </SelectItem>
+                     </PartyOption>
                    ))}
                 </SelectContent>
-              </Select>
+              </PartySelect>
             </div>
 
             {/* Amount */}

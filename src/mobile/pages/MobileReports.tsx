@@ -1,3 +1,4 @@
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
 import React, { useState, useEffect } from 'react';
@@ -294,19 +295,19 @@ const MobileReports: React.FC = () => {
             {/* Optional Filters */}
             <div>
               <Label htmlFor="customer">Customer (Optional)</Label>
-              <Select value={customerId} onValueChange={setCustomerId}>
+              <PartySelect role="customer" allowDisabled value={customerId} onValueChange={setCustomerId}>
                 <SelectTrigger>
                   <SelectValue placeholder="All customers" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All customers</SelectItem>
                   {(customers || []).map((customer: any) => (
-                    <SelectItem key={customer.id} value={customer.id}>
+                    <PartyOption party={customer} key={customer.id} value={customer.id}>
                       {customer.name_english}
-                    </SelectItem>
+                    </PartyOption>
                   ))}
                 </SelectContent>
-              </Select>
+              </PartySelect>
             </div>
 
             <div hidden={selectedReport === 'receipt-summary'}>

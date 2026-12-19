@@ -1,3 +1,5 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { SaleConfirmationDialog } from '@/components/SaleConfirmationDialog';
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -81,11 +83,7 @@ export const DirectSalesForm = ({ onSuccess, onCancel }: DirectSalesFormProps) =
 
   const fetchCustomers = async () => {
     try {
-      const { data, error } = await supabase
-        .from('customers')
-        .select('*')
-        .eq('is_active', true)
-        .order('name_english');
+      const { data, error } = await reportPages(supabase.from('customers').select('*').order('name_english').order('id'));
       
       if (error) throw error;
       setCustomers(data || []);
@@ -445,7 +443,7 @@ export const DirectSalesForm = ({ onSuccess, onCancel }: DirectSalesFormProps) =
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="customer">Customer *</Label>
-              <Select value={selectedCustomer} onValueChange={(value) => {
+              <PartySelect role="customer" value={selectedCustomer} onValueChange={(value) => {
                 setSelectedCustomer(value);
                 setSelectedShipToAddressId(null);
                 setSelectedShipToAddress(null);
@@ -455,12 +453,12 @@ export const DirectSalesForm = ({ onSuccess, onCancel }: DirectSalesFormProps) =
                 </SelectTrigger>
                 <SelectContent>
                   {customers.map((customer) => (
-                    <SelectItem key={customer.id} value={customer.id}>
+                    <PartyOption party={customer} key={customer.id} value={customer.id}>
                       {getDisplayName(customer)} ({customer.code})
-                    </SelectItem>
+                    </PartyOption>
                   ))}
                 </SelectContent>
-              </Select>
+              </PartySelect>
             </div>
 
             <ShipToAddressSelect

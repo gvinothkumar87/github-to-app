@@ -1,3 +1,5 @@
+import { usePartyVisibility } from '@/components/PartySelect';
+import { isActiveParty } from '@/utils/partyStatus';
 import { PartyStatusButton } from '@/components/PartyStatusButton';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,7 +15,9 @@ import { Plus, User, Phone, MapPin, Wifi, WifiOff } from 'lucide-react';
 const MobileCustomerList: React.FC = () => {
   const { language, getDisplayName } = useLanguage();
   const navigate = useNavigate();
-  const { data: customers, loading, isOnline, refresh, isServicesReady } = useEnhancedOfflineData('offline_customers');
+  const directory = usePartyVisibility('customer');
+  const { data: customers, loading, isOnline, refresh, isServicesReady } = useEnhancedOfflineData<{ is_active: boolean | number }>('offline_customers', [], { allReportRows: true });
+  const visibleCustomers = customers.filter(c => directory.showDisabled || isActiveParty(c));
 
   const handleRefresh = async () => {
     await refresh();
@@ -44,6 +48,7 @@ const MobileCustomerList: React.FC = () => {
           </div>
         </div>
 
+        {directory.checkbox}
         {loading ? (
           <div className="text-center py-8">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
@@ -51,7 +56,7 @@ const MobileCustomerList: React.FC = () => {
               {language === 'english' ? 'Loading customers...' : 'வாடிக்கையாளர்களை ஏற்றுகிறது...'}
             </p>
           </div>
-        ) : customers.length === 0 ? (
+        ) : visibleCustomers.length === 0 ? (
           <Card>
             <CardContent className="text-center py-8">
               <User className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
@@ -69,7 +74,7 @@ const MobileCustomerList: React.FC = () => {
           </Card>
         ) : (
           <div className="space-y-3">
-            {customers.map((customer: any) => (
+            {visibleCustomers.map((customer: any) => (
               <Card 
                 key={customer.id}
                 className="transition-all"
@@ -111,7 +116,7 @@ const MobileCustomerList: React.FC = () => {
           </div>
         )}
 
-        {!isOnline && customers.length > 0 && (
+        {!isOnline && visibleCustomers.length > 0 && (
           <Card className="bg-orange-50 border-orange-200">
             <CardContent className="p-4 text-center">
               <WifiOff className="h-8 w-8 text-orange-600 mx-auto mb-2" />

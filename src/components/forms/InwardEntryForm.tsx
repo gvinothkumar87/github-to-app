@@ -1,3 +1,5 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { useLocations } from '@/hooks/useLocations';
@@ -55,11 +57,7 @@ export const InwardEntryForm: React.FC<InwardEntryFormProps> = ({ onSuccess, onC
   }, [locations]);
 
   const fetchSuppliers = async () => {
-    const { data, error } = await supabase
-      .from('suppliers')
-      .select('*')
-      .eq('is_active', true)
-      .order('name_english');
+    const { data, error } = await reportPages(supabase.from('suppliers').select('*').order('name_english').order('id'));
 
     if (error) {
       console.error('Error fetching suppliers:', error);
@@ -283,18 +281,18 @@ export const InwardEntryForm: React.FC<InwardEntryFormProps> = ({ onSuccess, onC
               <Label htmlFor="supplier_id">
                 {language === 'english' ? 'Supplier' : 'சப்ளையர்'} *
               </Label>
-              <Select value={formData.supplier_id} onValueChange={(value) => setFormData({ ...formData, supplier_id: value })}>
+              <PartySelect role="supplier" value={formData.supplier_id} onValueChange={(value) => setFormData({ ...formData, supplier_id: value })}>
                 <SelectTrigger>
                   <SelectValue placeholder={language === 'english' ? 'Select supplier' : 'சப்ளையரை தேர்ந்தெடுக்கவும்'} />
                 </SelectTrigger>
                 <SelectContent>
                   {suppliers.map((supplier) => (
-                    <SelectItem key={supplier.id} value={supplier.id}>
+                    <PartyOption party={supplier} key={supplier.id} value={supplier.id}>
                       {getDisplayName(supplier)} ({supplier.code})
-                    </SelectItem>
+                    </PartyOption>
                   ))}
                 </SelectContent>
-              </Select>
+              </PartySelect>
             </div>
 
             <div>

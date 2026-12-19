@@ -1,3 +1,4 @@
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import type { Customer, Item } from '@/types';
 import type { Tables } from '@/integrations/supabase/types';
 import { SaleConfirmationDialog } from '@/components/SaleConfirmationDialog';
@@ -28,7 +29,7 @@ const MobileSalesForm: React.FC = () => {
 
   const { create: createSale } = useEnhancedOfflineData('offline_sales', [], { autoSync: true });
   const { data: outwardEntries } = useEnhancedOfflineData('offline_outward_entries', [], { autoSync: true });
-  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true });
+  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true, allReportRows: true });
   const { data: items } = useEnhancedOfflineData('offline_items', [], { autoSync: true });
 
   const [selectedProductId, setSelectedProductId] = useState('');
@@ -110,7 +111,7 @@ const MobileSalesForm: React.FC = () => {
 
   const availableEntries = outwardEntries.filter((entry: any) =>
     entry.is_completed && !salesOutwardEntryIds.has(entry.id) &&
-    isActiveParty(customers.find((c: any) => c.id === entry.customer_id) as any));
+    customers.some((c: any) => c.id === entry.customer_id));
   const filteredOutwardEntries = availableEntries.filter((entry: any) => entry.item_id === selectedProductId);
 
   // Generate special serial (D-series)
@@ -316,7 +317,7 @@ const MobileSalesForm: React.FC = () => {
                 <Label htmlFor="outward_entry_id">
                   {language === 'english' ? 'Outward Entry' : 'வெளியீட்டு பதிவு'} *
                 </Label>
-                <Select
+                <PartySelect role="customer"
                   disabled={!selectedProductId}
                   value={formData.outward_entry_id}
                   onValueChange={(value) => {
@@ -352,13 +353,13 @@ const MobileSalesForm: React.FC = () => {
                         const customer = customers.find((c: any) => c.id === entry.customer_id) as any;
                         const item = items.find((i: any) => i.id === entry.item_id) as any;
                         return (
-                          <SelectItem key={entry.id} value={entry.id}>
+                          <PartyOption party={customer} key={entry.id} value={entry.id}>
                             #{entry.serial_no} - {customer?.nickname?.trim() || (customer ? getDisplayName(customer) : '')} - {item ? getDisplayName(item) : ''}
-                          </SelectItem>
+                          </PartyOption>
                         );
                       })}
                   </SelectContent>
-                </Select>
+                </PartySelect>
               </div>
 
               {selectedProductId && filteredOutwardEntries.length === 0 && (

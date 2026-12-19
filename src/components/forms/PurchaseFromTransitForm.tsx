@@ -1,9 +1,10 @@
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -52,7 +53,7 @@ export const PurchaseFromTransitForm = ({ onSuccess, onCancel }: PurchaseFromTra
 
       // Filter out entries that have already been converted to purchases
       const purchasedEntryIds = new Set(purchases?.map(p => p.inward_entry_id) || []);
-      const availableEntries = (entries || []).filter(entry => !purchasedEntryIds.has(entry.id) && entry.suppliers?.is_active === true);
+      const availableEntries = (entries || []).filter(entry => !purchasedEntryIds.has(entry.id) && entry.suppliers);
 
       setInwardEntries(availableEntries as InwardEntry[]);
     } catch (error: any) {
@@ -150,7 +151,7 @@ export const PurchaseFromTransitForm = ({ onSuccess, onCancel }: PurchaseFromTra
             <Label htmlFor="inward-entry">
               {language === 'english' ? 'Select Inward Entry' : 'உள்வரும் என்ட்ரியை தேர்ந்தெடுக்கவும்'}
             </Label>
-            <Select onValueChange={(value) => {
+            <PartySelect role="supplier" onValueChange={(value) => {
               const entry = inwardEntries.find(e => e.id === value);
               setSelectedEntry(entry || null);
 
@@ -168,12 +169,12 @@ export const PurchaseFromTransitForm = ({ onSuccess, onCancel }: PurchaseFromTra
               </SelectTrigger>
               <SelectContent>
                 {inwardEntries.map((entry) => (
-                  <SelectItem key={entry.id} value={entry.id}>
+                  <PartyOption party={entry.suppliers} key={entry.id} value={entry.id}>
                     S.No: {entry.serial_no} - {getDisplayName(entry.suppliers!)} - {getDisplayName(entry.items!)} ({entry.net_weight} KG)
-                  </SelectItem>
+                  </PartyOption>
                 ))}
               </SelectContent>
-            </Select>
+            </PartySelect>
           </div>
 
           {selectedEntry && (

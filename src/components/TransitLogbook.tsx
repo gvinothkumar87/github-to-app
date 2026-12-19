@@ -1,3 +1,5 @@
+import { isActiveParty } from '@/utils/partyStatus';
+import { PartySelect, PartyOption, usePartyVisibility } from '@/components/PartySelect';
 import { getLiveReadClient, useLiveRevision } from '@/integrations/powersync/runtime';
 import { getPartyDisplayName } from '@/utils/partyDisplayName';
 import { prepareMamulReceipt, postMamulReceipt, type MamulReceipt } from '@/services/mamulReceipt';
@@ -41,6 +43,7 @@ export const TransitLogbook = () => {
   const liveRevision = useLiveRevision(['outward_entries', 'customers', 'items', 'sales']);
   const { language, getDisplayName } = useLanguage();
   const { toast } = useToast();
+  const directory = usePartyVisibility('customer');
   const [loadCustomerId, setLoadCustomerId] = useState('all');
   const [activeTab, setActiveTab] = useState('entries');
   const { locations } = useLocations();
@@ -110,6 +113,7 @@ export const TransitLogbook = () => {
     if (activeTab === 'entries') {
       fetchEntries();
     } else if (activeTab === 'load-weight') {
+      fetchCustomers();
       fetchPendingEntries();
     } else if (activeTab === 'customers') {
       fetchCustomers();
@@ -190,10 +194,10 @@ export const TransitLogbook = () => {
 
   const fetchCustomers = async () => {
     setLoading(true);
-    const { data, error } = await getLiveReadClient()
+    const { data, error } = await reportPages(getLiveReadClient()
       .from('customers')
       .select('*')
-      .order('name_english');
+      .order('name_english').order('id'));
 
     if (error) {
       console.error('Error fetching customers:', error);
@@ -735,6 +739,7 @@ export const TransitLogbook = () => {
         {activeTab === 'customers' && (
           <Card className="shadow-card bg-gradient-card">
             <CardContent className="p-0">
+              <div className="px-4 pt-2">{directory.checkbox}</div>
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
@@ -748,7 +753,7 @@ export const TransitLogbook = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {customers.map((customer) => (
+                    {customers.filter(c => directory.showDisabled || isActiveParty(c)).map((customer) => (
                       <TableRow key={customer.id}>
                         <TableCell className="font-mono">{customer.code}</TableCell>
                         <TableCell className="font-medium">{getDisplayName(customer)}</TableCell>
@@ -860,15 +865,15 @@ export const TransitLogbook = () => {
               <CardContent>
                 <div className="mb-4 max-w-md">
                   <label htmlFor="load-customer" className="text-sm font-medium">{language === 'english' ? 'Select Customer' : 'வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்'}</label>
-                  <Select value={loadCustomerId} onValueChange={setLoadCustomerId}>
+                  <PartySelect role="customer" allowDisabled value={loadCustomerId} onValueChange={setLoadCustomerId}>
                     <SelectTrigger id="load-customer"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{language === 'english' ? 'All Customers' : 'அனைத்து வாடிக்கையாளர்கள்'}</SelectItem>
                       {customers.filter(customer => entries.some(entry => entry.customer_id === customer.id)).map(customer => (
-                        <SelectItem key={customer.id} value={customer.id}>{getPartyDisplayName(customer, getDisplayName)} ({customer.code})</SelectItem>
+                        <PartyOption party={customer} key={customer.id} value={customer.id}>{getPartyDisplayName(customer, getDisplayName)} ({customer.code})</PartyOption>
                       ))}
                     </SelectContent>
-                  </Select>
+                  </PartySelect>
                 </div>
                 {/* Mobile optimized layout */}
                 <div className="block md:hidden space-y-4">
@@ -1207,7 +1212,7 @@ export const TransitLogbook = () => {
                     <label className="text-sm font-medium">
                       {language === 'english' ? 'Customer' : 'வாடிக்கையாளர்'}
                     </label>
-                    <Select value={selectedCustomer} onValueChange={setSelectedCustomer}>
+                    <PartySelect role="customer" allowDisabled value={selectedCustomer} onValueChange={setSelectedCustomer}>
                       <SelectTrigger>
                         <SelectValue placeholder={
                           language === 'english' ? 'Select customer' : 'வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்'
@@ -1218,12 +1223,12 @@ export const TransitLogbook = () => {
                           {language === 'english' ? 'All Customers' : 'அனைத்து வாடிக்கையாளர்கள்'}
                         </SelectItem>
                         {customers.map((customer) => (
-                          <SelectItem key={customer.id} value={customer.id}>
+                          <PartyOption party={customer} key={customer.id} value={customer.id}>
                             {getDisplayName(customer)}
-                          </SelectItem>
+                          </PartyOption>
                         ))}
                       </SelectContent>
-                    </Select>
+                    </PartySelect>
                   </div>
 
                   {/* Item Filter */}

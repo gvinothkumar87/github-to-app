@@ -1,3 +1,5 @@
+import { reportPages } from '@/lib/exports/reportPages';
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -39,7 +41,7 @@ export const EditInwardEntryForm = ({ inwardEntry, supplier, item, onSuccess, on
     const fetchSuppliersAndItems = async () => {
       try {
         const [suppRes, itemRes] = await Promise.all([
-          supabase.from('suppliers').select('*').eq('is_active', true).order('name_english'),
+          reportPages(supabase.from('suppliers').select('*').order('name_english').order('id')),
           supabase.from('items').select('*').eq('is_active', true).order('name_english')
         ]);
         if (suppRes.data) setSuppliers(suppRes.data);
@@ -165,18 +167,18 @@ export const EditInwardEntryForm = ({ inwardEntry, supplier, item, onSuccess, on
                 <Label htmlFor="supplierSelect" className="text-xs font-medium">
                   {language === 'english' ? 'Supplier *' : 'சப்ளையர் *'}
                 </Label>
-                <Select value={selectedSupplierId} onValueChange={setSelectedSupplierId}>
+                <PartySelect role="supplier" value={selectedSupplierId} onValueChange={setSelectedSupplierId}>
                   <SelectTrigger id="supplierSelect" className="w-full bg-background mt-1">
                     <SelectValue placeholder="Select Supplier" />
                   </SelectTrigger>
                   <SelectContent>
                     {suppliers.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
+                      <PartyOption party={s} key={s.id} value={s.id}>
                         {getDisplayName(s)} ({s.code})
-                      </SelectItem>
+                      </PartyOption>
                     ))}
                   </SelectContent>
-                </Select>
+                </PartySelect>
               </div>
               <div>
                 <Label htmlFor="itemSelect" className="text-xs font-medium">

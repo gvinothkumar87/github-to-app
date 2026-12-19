@@ -1,3 +1,4 @@
+import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -32,7 +33,7 @@ export function NotePartySelect({ value, onChange, editing = false, disabled = f
   useEffect(() => {
     let active = true;
     setError(false);
-    reportPages<Party>(supabase.from(table).select('*').eq('is_active', true).order('name_english').order('id'))
+    reportPages<Party>(supabase.from(table).select('*').order('name_english').order('id'))
       .then(result => {
         if (!active) return;
         setAccounts(result.data ?? []);
@@ -57,13 +58,13 @@ export function NotePartySelect({ value, onChange, editing = false, disabled = f
         </Select>
       </>}
       <Label htmlFor="note-party">{value.supplier ? supplier : customer} *</Label>
-      <Select key={table} required disabled={disabled} value={value.account?.id ?? ''}
+      <PartySelect role={value.supplier ? 'supplier' : 'customer'} key={table} required disabled={disabled} value={value.account?.id ?? ''}
         onValueChange={id => onChange({ supplier: value.supplier, account: accounts.find(a => a.id === id) })}>
         <SelectTrigger id="note-party"><SelectValue placeholder={english ? 'Select account' : 'கணக்கைத் தேர்ந்தெடுக்கவும்'} /></SelectTrigger>
         <SelectContent>
-          {accounts.map(a => <SelectItem key={a.id} value={a.id}>{getDisplayName(a)} ({a.code})</SelectItem>)}
+          {accounts.map(a => <PartyOption party={a} key={a.id} value={a.id}>{getDisplayName(a)} ({a.code})</PartyOption>)}
         </SelectContent>
-      </Select>
+      </PartySelect>
       {error && <p role="alert">Could not load {table}.</p>}
     </div>
   );

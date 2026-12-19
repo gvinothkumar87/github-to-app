@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { receiptReport } from '@/lib/exports/entryReports';
 import { reportPages } from '@/lib/exports/reportPages';
@@ -32,6 +33,7 @@ interface Receipt {
 }
 
 interface Customer {
+  is_active: boolean;
   id: string;
   name_english: string;
   name_tamil?: string;
@@ -64,7 +66,7 @@ export const ReceiptsList = () => {
       // Fetch customers
       const { data: customersData, error: customersError } = await reportPages(supabase
         .from('customers')
-        .select('id,name_english,name_tamil').order('id'));
+        .select('id,name_english,name_tamil,is_active').order('id'));
 
       if (customersError) throw customersError;
 
@@ -82,9 +84,11 @@ export const ReceiptsList = () => {
     }
   };
 
+  const visibility = usePartyVisibility('customer');
+  const byId = new Map(customers.map(c => [c.id, c]));
   const getCustomerName = (customerId: string) => {
-    const customer = customers.find(c => c.id === customerId);
-    return customer ? getDisplayName(customer) : 'Unknown Customer';
+    const customer = byId.get(customerId);
+    return customer ? getDisplayName(customer) + visibility.suffix(customer) : 'Unknown Customer';
   };
 
   const handleDeleteReceipt = async (receiptId: string, receiptNo: string) => {
@@ -120,11 +124,13 @@ export const ReceiptsList = () => {
     }
   };
 
-  const filteredReceipts = receipts.filter(receipt =>
-    receipt.receipt_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    getCustomerName(receipt.customer_id).toLowerCase().includes(searchTerm.toLowerCase()) ||
-    receipt.payment_method.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredReceipts = receipts
+    .filter((row: { customer_id: string }) => visibility.includes(byId.get(row.customer_id)))
+    .filter(receipt =>
+      receipt.receipt_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      getCustomerName(receipt.customer_id).toLowerCase().includes(searchTerm.toLowerCase()) ||
+      receipt.payment_method.toLowerCase().includes(searchTerm.toLowerCase())
+    );
 
   if (loading) {
     return (
@@ -145,6 +151,7 @@ export const ReceiptsList = () => {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          {visibility.checkbox}
           <ExcelButton title="Receipts" disabled={!filteredReceipts.length} report={() => receiptReport(filteredReceipts, getCustomerName)} />
           {/* Search */}
           <div className="relative">

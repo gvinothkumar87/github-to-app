@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,6 +18,7 @@ interface BillsListProps {
 export const BillsList = ({ onEditSale, onPrintSale }: BillsListProps) => {
   const [sales, setSales] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const visibility = usePartyVisibility('customer');
   const [searchTerm, setSearchTerm] = useState('');
   const { toast } = useToast();
   const { language, getDisplayName } = useLanguage();
@@ -32,7 +34,7 @@ export const BillsList = ({ onEditSale, onPrintSale }: BillsListProps) => {
         .from('sales')
         .select(`
           *,
-          customers (id, name_english, name_tamil, code, contact_person, phone, email, address_english, address_tamil, gstin, pin_code, state_code, place_of_supply),
+          customers (id, is_active, name_english, name_tamil, code, contact_person, phone, email, address_english, address_tamil, gstin, pin_code, state_code, place_of_supply),
           customer_ship_addresses (*),
           items (id, name_english, name_tamil, code, unit, gst_percentage, hsn_no),
           outward_entries!sales_outward_entry_id_fkey (
@@ -86,7 +88,7 @@ export const BillsList = ({ onEditSale, onPrintSale }: BillsListProps) => {
     }
   };
 
-  const filteredSales = sales.filter(sale => 
+  const filteredSales = sales.filter(sale => visibility.includes(sale.customers)).filter(sale =>
     (sale.bill_serial_no && sale.bill_serial_no.toLowerCase().includes(searchTerm.toLowerCase())) ||
     (sale.customers && getDisplayName(sale.customers).toLowerCase().includes(searchTerm.toLowerCase())) ||
     (sale.items && getDisplayName(sale.items).toLowerCase().includes(searchTerm.toLowerCase()))
@@ -127,6 +129,7 @@ export const BillsList = ({ onEditSale, onPrintSale }: BillsListProps) => {
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {visibility.checkbox}
         <div className="mb-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -166,7 +169,7 @@ export const BillsList = ({ onEditSale, onPrintSale }: BillsListProps) => {
                   <TableRow key={sale.id}>
                     <TableCell className="font-medium">{sale.bill_serial_no}</TableCell>
                     <TableCell>{new Date(sale.sale_date).toLocaleDateString('en-IN')}</TableCell>
-                    <TableCell>{getDisplayName(sale.customers)}</TableCell>
+                    <TableCell>{getDisplayName(sale.customers)}{visibility.suffix(sale.customers)}</TableCell>
                     <TableCell>
                       {sale._isGrouped && sale._allSales?.length > 1 
                         ? `${sale._allSales.length} ${language === 'english' ? 'items' : 'பொருட்கள்'}`

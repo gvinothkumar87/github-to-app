@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { entryReport } from '@/lib/exports/entryReports';
 import { reportPages } from '@/lib/exports/reportPages';
@@ -19,7 +20,9 @@ const MobileEmptyWeight: React.FC = () => {
   const { language, getDisplayName } = useLanguage();
   const { toast } = useToast();
   
-  const [entries, setEntries] = useState<InwardEntry[]>([]);
+  const visibility = usePartyVisibility('supplier');
+  const [allEntries, setEntries] = useState<InwardEntry[]>([]);
+  const entries = allEntries.filter(row => visibility.includes(row.suppliers));
   const [loading, setLoading] = useState(false);
   const [emptyWeights, setEmptyWeights] = useState<{ [key: string]: string }>({});
   const [photoData, setPhotoData] = useState<{ [key: string]: string }>({});
@@ -35,7 +38,7 @@ const MobileEmptyWeight: React.FC = () => {
       .from('inward_entries')
       .select(`
         *,
-        suppliers!inner(name_english, name_tamil, code),
+        suppliers!inner(name_english, name_tamil, code, is_active),
         items!inner(name_english, name_tamil, code, unit)
       `)
       .eq('is_completed', false)
@@ -142,6 +145,7 @@ const MobileEmptyWeight: React.FC = () => {
   return (
     <MobileLayout title={language === 'english' ? 'Empty Weight Update' : 'காலி எடை புதுப்பிப்பு'} showBackButton onBack={() => navigate('/purchases')}>
       <div className="space-y-4">
+        {visibility.checkbox}
         <ExcelButton title="Inward entries" disabled={loading || !entries.length} report={() => entryReport(entries, getDisplayName)} />
         {loading ? (
           <div className="text-center py-8 text-muted-foreground">Loading...</div>
@@ -164,7 +168,7 @@ const MobileEmptyWeight: React.FC = () => {
                 <div className="space-y-2 text-sm">
                   <div>
                     <span className="font-medium">{language === 'english' ? 'Supplier: ' : 'சப்ளையர்: '}</span>
-                    {entry.suppliers ? getDisplayName(entry.suppliers) : '-'}
+                    {entry.suppliers ? getDisplayName(entry.suppliers) + visibility.suffix(entry.suppliers) : '-'}
                   </div>
                   <div>
                     <span className="font-medium">{language === 'english' ? 'Item: ' : 'பொருள்: '}</span>

@@ -5,8 +5,10 @@ import { Select, SelectItem } from './ui/select';
 
 type Role = 'customer' | 'supplier';
 
-export function usePartyVisibility(role: Role) {
-  const [showDisabled, setShowDisabled] = useState(false);
+type PartyStatus = { is_active?: unknown };
+
+export function usePartyVisibility(role: Role, initiallyChecked = false) {
+  const [showDisabled, setShowDisabled] = useState(initiallyChecked);
   const { language } = useLanguage();
   const english = language === 'english';
   const label = role === 'customer'
@@ -19,18 +21,29 @@ export function usePartyVisibility(role: Role) {
       {label}
     </label>
   );
-  return { showDisabled, checkbox, disabledLabel: english ? 'Disabled' : 'முடக்கப்பட்டது' };
+  // Historical rows with missing party details must remain accessible.
+  const disabled = (party?: PartyStatus | null) => party?.is_active === false || party?.is_active === 0;
+  const includes = (party?: PartyStatus | null) => showDisabled || !disabled(party);
+  const disabledLabel = english ? 'Disabled' : 'முடக்கப்பட்டது';
+  const suffix = (party?: PartyStatus | null) => disabled(party) ? ' (' + disabledLabel + ')' : '';
+  return { showDisabled, checkbox, disabledLabel, includes, suffix };
 }
 
 const Visibility = createContext({
   showDisabled: false, allowDisabled: false, selected: '', disabledLabel: 'Disabled',
 });
 
-export function PartySelect({ role, allowDisabled = false, ...props }: ComponentProps<typeof Select> & {
+export type PartyVisibility = ReturnType<typeof usePartyVisibility>;
+
+export function PartySelect({ role, allowDisabled = false, editingParty, visibility, ...props }: ComponentProps<typeof Select> & {
   role: Role;
   allowDisabled?: boolean;
+  editingParty?: PartyStatus;
+  visibility?: PartyVisibility;
 }) {
-  const { checkbox, showDisabled, disabledLabel } = usePartyVisibility(role);
+  const local = usePartyVisibility(role,
+    editingParty?.is_active === false || editingParty?.is_active === 0);
+  const { checkbox, showDisabled, disabledLabel } = visibility ?? local;
   return (
     <Visibility.Provider value={{ showDisabled, allowDisabled, disabledLabel, selected: props.value }}>
       <Select {...props} />

@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
 import React from 'react';
@@ -14,14 +15,17 @@ import { Plus, FileText, User, Package, Truck, IndianRupee, Wifi, WifiOff } from
 const MobileSalesList: React.FC = () => {
   const { language, getDisplayName } = useLanguage();
   const navigate = useNavigate();
-  const { data: sales, loading, isOnline, isServicesReady, error } = useEnhancedOfflineData('offline_sales', [], { allReportRows: true });
-  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { allReportRows: true });
+  const { data: allSales, loading, isOnline, isServicesReady, error } = useEnhancedOfflineData('offline_sales', [], { allReportRows: true });
+  const { data: customers } = useEnhancedOfflineData<import('@/types').Customer>('offline_customers', [], { allReportRows: true });
   const { data: items } = useEnhancedOfflineData('offline_items', [], { allReportRows: true });
   const { data: outwardEntries } = useEnhancedOfflineData('offline_outward_entries', [], { allReportRows: true });
 
+  const visibility = usePartyVisibility('customer');
+  const byId = new Map(customers.map(c => [c.id, c]));
+  const sales = allSales.filter((sale: any) => visibility.includes(byId.get(sale.customer_id)));
   const getCustomerName = (customerId: string) => {
-    const customer = customers.find((c: any) => c.id === customerId) as any;
-    return customer ? getDisplayName(customer) : 'Unknown Customer';
+    const customer = byId.get(customerId);
+    return customer ? getDisplayName(customer) + visibility.suffix(customer) : 'Unknown Customer';
   };
 
   const getItemName = (itemId: string) => {
@@ -60,6 +64,7 @@ const MobileSalesList: React.FC = () => {
           </div>
         </div>
 
+        {visibility.checkbox}
         <ExcelButton title="Sales list" disabled={loading || !sales.length} report={() => ({
           rows: sales.map((s: any) => ({ Date: excelDate(s.sale_date), 'Bill no': s.bill_serial_no,
             Customer: getCustomerName(s.customer_id), Item: getItemName(s.item_id),

@@ -1,3 +1,4 @@
+import type { PartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
 import { reportPages } from '@/lib/exports/reportPages';
@@ -39,6 +40,8 @@ interface UnifiedBill {
 }
 
 interface UnifiedBillsListProps {
+  suppliers: PartyVisibility;
+  customers: PartyVisibility;
   onEditSale: (sale: Sale, outwardEntry: OutwardEntry, customer: Customer, item: Item) => void;
   onPrintSale: (sale: Sale, outwardEntry: OutwardEntry, customer: Customer, item: Item, shipToAddress?: CustomerShipAddress | null) => void;
   onEditDebitNote: (debitNote: DebitNote, customer: Customer) => void;
@@ -49,6 +52,8 @@ interface UnifiedBillsListProps {
 }
 
 export const UnifiedBillsList = ({
+  suppliers,
+  customers,
   onEditSale,
   onPrintSale,
   onEditDebitNote,
@@ -66,6 +71,8 @@ export const UnifiedBillsList = ({
   const cancellationLock = useRef(false);
   const [bills, setBills] = useState<UnifiedBill[]>([]);
   const [loading, setLoading] = useState(true);
+  const visibilityFor = (bill: UnifiedBill) =>
+    'supplier_id' in bill.data && bill.data.supplier_id ? suppliers : customers;
   const [searchTerm, setSearchTerm] = useState('');
   const [billTypeFilter, setBillTypeFilter] = useState<BillType>('all');
   const [selectedLocation, setSelectedLocation] = useState<string>('all');
@@ -409,7 +416,10 @@ export const UnifiedBillsList = ({
     }
   };
 
+  // Link suggestions can include sales outside the current search and mill filters.
+  const saleCustomers = new Map(bills.filter(b => b.type === 'sale').map(b => [b.customer.id, b.customer]));
   const filteredBills = bills.filter(bill => {
+    if (!visibilityFor(bill).includes(bill.customer)) return false;
     const matchesSearch = bill.bill_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
       bill.customer_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (bill.item_name && bill.item_name.toLowerCase().includes(searchTerm.toLowerCase()));
@@ -565,6 +575,10 @@ export const UnifiedBillsList = ({
           </Select>
         </div>
 
+        <div className="mb-3 flex flex-wrap gap-x-6">
+          {customers.checkbox}
+          {suppliers.checkbox}
+        </div>
         <ExcelButton title="Active bills" disabled={!filteredBills.length} report={() => ({
           rows: filteredBills.map(b => ({ Type: getBillTypeLabel(b.type), 'Bill no': b.bill_no,
             'Entry date': excelDate(b.entry_date), 'Bill date': b.type === 'outward_entry' ? null : excelDate(b.date),
@@ -616,7 +630,7 @@ export const UnifiedBillsList = ({
                     <TableCell>
                       {bill.type === 'outward_entry' ? '-' : new Date(bill.date).toLocaleDateString('en-IN')}
                     </TableCell>
-                    <TableCell>{bill.customer_name}</TableCell>
+                    <TableCell>{bill.customer_name}{visibilityFor(bill).suffix(bill.customer)}</TableCell>
                     <TableCell>{bill.item_name || '-'}</TableCell>
                     <TableCell className="font-semibold">
                       {bill.type === 'outward_entry'
@@ -664,7 +678,7 @@ export const UnifiedBillsList = ({
                       <div className="flex flex-wrap gap-2">
                         {isAdmin && bill.type === 'outward_entry' && bill.outward_entry?.is_completed &&
                           bill.outward_entry.is_posted && bill.outward_entry.ledger_transaction_id && (
-                            <LinkDirectBill entry={bill.outward_entry} customer={bill.customer_name}
+                            <LinkDirectBill entry={bill.outward_entry} customer={bill.customer_name} saleCustomers={saleCustomers}
                               item={bill.item_name} onLinked={(saleIds) => {
                                 setBills(current => current.filter(row => row.id !== bill.id).map(row =>
                                   saleIds.includes(row.id) ? { ...row, outward_entry: bill.outward_entry,

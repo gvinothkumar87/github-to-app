@@ -1,6 +1,6 @@
 import { reportPages } from '@/lib/exports/reportPages';
 import { PartySelect, PartyOption } from '@/components/PartySelect';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -117,16 +117,7 @@ export const AmountReceivedForm = ({ onSuccess, onCancel }: AmountReceivedFormPr
     fetchCustomerBalance(customerId);
   };
 
-  const generateReceiptNo = async () => {
-    const { data, error } = await supabase.rpc('generate_receipt_no');
-    
-    if (error) {
-      throw error;
-    }
-    
-    return data;
-  };
-
+  const request = useRef<{ payload: string; id: string }>();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -142,78 +133,27 @@ export const AmountReceivedForm = ({ onSuccess, onCancel }: AmountReceivedFormPr
     setLoading(true);
 
     try {
-      // Get current user
-      const { data: { user } } = await supabase.auth.getUser();
-      const activeUserId = user?.id || '6fad72cb-61e3-4507-9ade-11d1c3a6ffa4'; // gvinothkumar87 admin user
-
-      // Generate receipt number
-      const receiptNo = await generateReceiptNo();
-
-      const selectedCustomerData = customers.find(c => c.id === selectedCustomerId);
       const selectedLedgerData = ledgers.find(l => l.id === selectedLedger);
-
-      // 1. Prepare receipt data (Table 1: receipts)
-      const receiptDataPayload = {
-        receipt_no: receiptNo,
+      const body = {
         customer_id: selectedCustomerId,
-        amount: parseFloat(amount),
+        amount: Number(amount),
         receipt_date: receiptDate,
         payment_method: paymentMethod,
         remarks: remarks || (selectedLedgerData ? `Received to ${selectedLedgerData.name}` : null),
-        created_by: activeUserId,
+        source_ledger_id: selectedLedger,
+        sales_transfer: true,
       };
-
-      // 2. Prepare customer ledger data (Table 3: customer_ledger)
-      const ledgerDataPayload = {
-        customer_id: selectedCustomerId,
-        transaction_date: receiptDate,
-        credit_amount: parseFloat(amount),
-        description: selectedLedgerData 
-          ? `Received to ${selectedLedgerData.name}`
-          : `Receipt ${receiptNo} - ${paymentMethod}${remarks ? ` (${remarks})` : ''}`,
-      };
-
-      // Use transactional RPC function
-      const { data: result, error: rpcError } = await supabase.rpc('create_receipt_with_ledger', {
-        p_receipt_data: receiptDataPayload,
-        p_ledger_data: ledgerDataPayload,
-      });
-
-      if (rpcError) throw rpcError;
-      
-      const resultData = result as { receipt_id: string; ledger_id: string; success: boolean };
-      if (!resultData || !resultData.success) throw new Error('Failed to create receipt');
-
-      // Fetch customer ledger mapping to get source_ledger_id if available
-      const { data: customerMapping } = await supabase
-        .from('customer_ledger_mapping')
-        .select('ledger_id')
-        .eq('customer_id', selectedCustomerId)
-        .maybeSingle();
-
-      const sourceLedgerId = customerMapping?.ledger_id || null;
-
-      // 3. Create transaction in main ledger system (Table 2: transactions via process_transaction)
-      const { error: transactionError } = await supabase.rpc('process_transaction', {
-        p_amount: parseFloat(amount),
-        p_description: `Receipt ${receiptNo} from ${selectedCustomerData?.name_english || 'Customer'}`,
-        p_date: receiptDate,
-        p_user_id: activeUserId,
-        p_type: 'transfer',
-        p_created_by: activeUserId,
-        p_ledger_id: selectedLedger,
-        p_attached_bill: receiptNo,
-        p_source_ledger_id: sourceLedgerId || undefined
-      });
-
-      if (transactionError) {
-        console.error('Error creating main ledger transaction:', transactionError);
-        toast({
-          title: language === 'english' ? 'Warning' : 'எச்சரிக்கை',
-          description: language === 'english' ? 'Receipt created but failed to update main ledger' : 'ரசீது உருவாக்கப்பட்டது ஆனால் முக்கிய லெட்ஜர் புதுப்பிக்கத் தவறியது',
-          variant: 'destructive',
-        });
+      const payload = JSON.stringify(body);
+      if (request.current?.payload !== payload) {
+        request.current = { payload, id: crypto.randomUUID() };
       }
+      const { data, error } = await supabase.functions.invoke('create-customer-receipt', {
+        body: { ...body, request_id: request.current.id },
+      });
+      if (error) throw error;
+      if (!data?.success || !data.receipt_no) throw new Error('Could not confirm receipt');
+      const receiptNo = data.receipt_no;
+      request.current = undefined;
 
       toast({
         title: language === 'english' ? 'Success' : 'வெற்றி',

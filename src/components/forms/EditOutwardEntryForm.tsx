@@ -231,7 +231,7 @@ export const EditOutwardEntryForm = ({ outwardEntry, customer, item, onSuccess, 
                 <Label htmlFor="customerSelect" className="text-xs font-medium">
                   {language === 'english' ? 'Customer / Supplier *' : 'வாடிக்கையாளர் / சப்ளையர் *'}
                 </Label>
-                <PartySelect role="customer" value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
+                <PartySelect role="customer" editingParty={customer} value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                   <SelectTrigger id="customerSelect" className="w-full bg-background mt-1">
                     <SelectValue placeholder={language === 'english' ? 'Select customer' : 'வாடிக்கையாளரை தேர்ந்தெடுக்கவும்'}>
                       {currentCustomer ? `${getPartyDisplayName(currentCustomer, getDisplayName)} (${currentCustomer.code})` : undefined}

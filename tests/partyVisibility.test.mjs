@@ -20,7 +20,7 @@ function load(path, mocks = {}) {
 function picker(role, allowDisabled, language = 'english') {
   let checked, toggle;
   const jsx = require('react/jsx-runtime');
-  const { PartySelect, PartyOption } = load('components/PartySelect.tsx', {
+  const { PartySelect, PartyOption, usePartyVisibility } = load('components/PartySelect.tsx', {
     react: {
       ...require('react'),
       useState(initial) { return [checked ?? initial, next => { checked = next; }]; },
@@ -37,14 +37,27 @@ function picker(role, allowDisabled, language = 'english') {
     './ui/select': { Select: ({ children }) => children, SelectItem: 'button' },
   });
   return {
-    render: () => renderToStaticMarkup(h(PartySelect, { role, allowDisabled },
+    render: editingParty => renderToStaticMarkup(h(PartySelect, { role, allowDisabled, editingParty },
       [true, 1, false, 0].map((is_active, i) =>
         h(PartyOption, { key: i, value: String(i), party: { is_active } }, 'Party ' + i)))),
     check: value => toggle({ target: { checked: value } }),
+    list: () => {
+      const visibility = usePartyVisibility(role);
+      renderToStaticMarkup(visibility.checkbox);
+      return visibility;
+    },
   };
 }
 
 for (const role of ['customer', 'supplier']) {
+  test(role + ' edit starts checked for an already disabled account', () => {
+    const form = picker(role, false);
+    const html = form.render({ is_active: false });
+    assert.match(html, /type="checkbox"[^>]*checked/);
+    assert.match(html, /Party 2 \(Disabled\)/);
+    form.check(false);
+    assert.doesNotMatch(form.render({ is_active: false }), /Party 2/);
+  });
   test(role + ' history includes disabled accounts only when checked', () => {
     const view = picker(role, true);
     const initial = view.render();
@@ -67,3 +80,19 @@ for (const role of ['customer', 'supplier']) {
     assert.match(shown, /Party 2 \(முடக்கப்பட்டது\)/);
   });
 }
+
+test('bill visibility is independent by role and preserves missing historical details', () => {
+  const customers = picker('customer', true);
+  const suppliers = picker('supplier', true);
+  const rows = [{ is_active: true }, { is_active: 0 }, { is_active: false }, null];
+  assert.deepEqual(rows.filter(customers.list().includes), [rows[0], null]);
+  assert.deepEqual(rows.filter(suppliers.list().includes), [rows[0], null]);
+  suppliers.check(true);
+  assert.deepEqual(rows.filter(suppliers.list().includes), rows);
+  assert.equal(suppliers.list().suffix(rows[1]), ' (Disabled)');
+  assert.equal(customers.list().includes(rows[2]), false);
+  customers.check(true);
+  suppliers.check(false);
+  assert.deepEqual(rows.filter(customers.list().includes), rows);
+  assert.equal(suppliers.list().includes(rows[2]), false);
+});

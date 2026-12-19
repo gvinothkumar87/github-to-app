@@ -1,6 +1,8 @@
 import { PartySelect, PartyOption } from '@/components/PartySelect';
+import { EditSaleForm } from '@/components/forms/EditSaleForm';
+import { supabase } from '@/integrations/supabase/client';
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { MobileLayout } from '../components/MobileLayout';
 import { useEnhancedOfflineData } from '../hooks/useEnhancedOfflineData';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,7 +14,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export const MobileEditSaleForm = () => {
-  const { saleId } = useParams();
+  const { id: saleId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { language, getDisplayName } = useLanguage();
   const { toast } = useToast();
@@ -25,30 +28,68 @@ export const MobileEditSaleForm = () => {
   const [loading, setLoading] = useState(false);
   const [sale, setSale] = useState<any>(null);
 
-  const { data: sales } = useEnhancedOfflineData('offline_sales');
-  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true, allReportRows: true });
-  const { data: items } = useEnhancedOfflineData('offline_items');
-  const { data: outwardEntries } = useEnhancedOfflineData('offline_outward_entries');
-  const { update } = useEnhancedOfflineData('offline_sales');
+  const [group, setGroup] = useState<any[] | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [lorryNo, setLorryNo] = useState('');
+  const { findById: findSale, isServicesReady } = useEnhancedOfflineData('offline_sales', [], { enabled: false });
+  const { findById: findEntry } = useEnhancedOfflineData<{ lorry_no: string }>('offline_outward_entries', [], { enabled: false });
+  const { data: customers } = useEnhancedOfflineData<import('@/types').Customer>('offline_customers', [], { autoSync: true, allReportRows: true });
+  const { data: items } = useEnhancedOfflineData('offline_items', [], { allReportRows: true });
 
   useEffect(() => {
-    if (saleId && sales.length > 0) {
-      const foundSale = sales.find((s: any) => s.id === saleId);
-      if (foundSale) {
-        setSale(foundSale);
-        setRate((foundSale as any).rate.toString());
-        setIrn((foundSale as any).irn || '');
-        setBillSerialNo((foundSale as any).bill_serial_no || '');
-        setSaleDate((foundSale as any).sale_date || new Date().toISOString().split('T')[0]);
-        setSelectedCustomerId((foundSale as any).customer_id || '');
-        setSelectedItemId((foundSale as any).item_id || '');
+    if (!saleId || !isServicesReady) return;
+    let active = true;
+    setSale(null);
+    setGroup(null);
+    setUnavailable(false);
+    async function loadSale(id: string) {
+      const record = await findSale(id) as import('@/types').Sale | null;
+      if (!active) return;
+      if (!record) {
+        setUnavailable(true);
+        return;
+      }
+      // A mobile list row may represent just one product of a shared invoice.
+      if (record.bill_serial_no) {
+        const { data: rows, error } = await supabase.from('sales')
+          .select('*,customers(*),items(*),outward_entries!sales_outward_entry_id_fkey(*)')
+          .eq('bill_serial_no', record.bill_serial_no)
+          .eq('customer_id', record.customer_id)
+          .eq('sale_date', record.sale_date)
+          .order('id');
+        if (!active) return;
+        if (error || !rows?.some(row => row.id === id)) {
+          setUnavailable(true);
+          return;
+        }
+        if (rows.length > 1) {
+          if (rows.some(row => !row.items || !row.customers)) {
+            setUnavailable(true);
+            return;
+          }
+          setGroup(rows);
+          return;
+        }
+      }
+      setSale(record);
+      setRate(String(record.rate));
+      setIrn(record.irn || '');
+      setBillSerialNo(record.bill_serial_no || '');
+      setSaleDate(record.sale_date || new Date().toISOString().split('T')[0]);
+      setSelectedCustomerId(record.customer_id);
+      setSelectedItemId(record.item_id);
+      setLorryNo(record.lorry_no || '');
+      if (record.outward_entry_id && !record.lorry_no) {
+        const entry = await findEntry(record.outward_entry_id);
+        if (active) setLorryNo(entry?.lorry_no || '');
       }
     }
-  }, [saleId, sales]);
+    void loadSale(saleId);
+    return () => { active = false; };
+  }, [saleId, isServicesReady]);
 
   const customer = selectedCustomerId ? customers.find((c: any) => c.id === selectedCustomerId) : null;
   const item = selectedItemId ? items.find((i: any) => i.id === selectedItemId) : null;
-  const outwardEntry = sale ? outwardEntries.find((e: any) => e.id === sale.outward_entry_id) : null;
 
   const calculateTotalAmount = (newRate: number) => {
     if (!sale || !item) return 0;
@@ -85,25 +126,27 @@ export const MobileEditSaleForm = () => {
     setLoading(true);
 
     try {
-      const newRate = parseFloat(rate);
-      const newTotalAmount = calculateTotalAmount(newRate);
-
-      await update(sale.id, {
-        customer_id: selectedCustomerId,
-        item_id: selectedItemId,
-        rate: newRate,
-        total_amount: newTotalAmount,
-        irn: irn || null,
-        bill_serial_no: billSerialNo,
-        sale_date: saleDate,
+      const { data, error } = await supabase.rpc('edit_sales_invoice', {
+        p_bill: {
+          old_customer: sale.customer_id, old_date: sale.sale_date, old_no: sale.bill_serial_no,
+          customer_id: selectedCustomerId, sale_date: saleDate, bill_serial_no: billSerialNo.trim(),
+          ship_to_address_id: sale.customer_id === selectedCustomerId ? sale.ship_to_address_id : null,
+          irn: irn || null,
+        },
+        p_lines: [{
+          id: sale.id, version: sale.updated_at, item_id: selectedItemId,
+          quantity: sale.quantity, rate: Number(rate),
+        }],
       });
+      if (error) throw error;
+      if (!(data as { success?: boolean } | null)?.success) throw new Error('Could not confirm bill update');
 
       toast({
         title: language === 'english' ? 'Success' : 'வெற்றி',
         description: language === 'english' ? 'Sale updated successfully' : 'விற்பனை வெற்றிகரமாக புதுப்பிக்கப்பட்டது',
       });
 
-      navigate('/bills');
+      navigate('/bills', { state: { showDisabledCustomers: location.state?.showDisabledCustomers === true } });
       
     } catch (error: any) {
       toast({
@@ -117,6 +160,23 @@ export const MobileEditSaleForm = () => {
   };
 
   const currentRate = parseFloat(rate) || 0;
+
+  if (unavailable) {
+    return <MobileLayout title="Edit Sale" showBackButton>
+      <p role="alert">{language === 'english' ? 'Unable to load this bill.' : 'இந்த பில்லை ஏற்ற முடியவில்லை.'}</p>
+    </MobileLayout>;
+  }
+
+  if (group) {
+    const anchor = group.find(row => row.id === saleId) ?? group[0];
+    return <MobileLayout title={language === 'english' ? 'Edit Bill' : 'பில்லை திருத்து'} showBackButton>
+      <EditSaleForm key={anchor.id}
+        sale={{ ...anchor, _isGrouped: true, _allSales: group }}
+        outwardEntry={anchor.outward_entries} customer={anchor.customers} item={anchor.items}
+        onSuccess={() => navigate('/bills', { state: { showDisabledCustomers: location.state?.showDisabledCustomers === true } })}
+        onCancel={() => navigate(-1)} />
+    </MobileLayout>;
+  }
 
   if (!sale) {
     return (
@@ -132,7 +192,7 @@ export const MobileEditSaleForm = () => {
     );
   }
 
-  if (!customer || !item || !outwardEntry) {
+  if (!customer || !item) {
     return (
       <MobileLayout 
         title={language === 'english' ? 'Edit Sale' : 'விற்பனையை திருத்து'}
@@ -169,7 +229,7 @@ export const MobileEditSaleForm = () => {
                       <Label htmlFor="customerSelect" className="text-xs font-medium text-muted-foreground">
                         {language === 'english' ? 'Customer *' : 'வாடிக்கையாளர் *'}
                       </Label>
-                      <PartySelect role="customer" value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
+                      <PartySelect role="customer" editingParty={customer} value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                         <SelectTrigger id="customerSelect" className="w-full bg-background mt-1 text-foreground">
                           <SelectValue placeholder="Select Customer" />
                         </SelectTrigger>
@@ -217,7 +277,7 @@ export const MobileEditSaleForm = () => {
                       <Label className="text-xs font-medium text-muted-foreground">
                         {language === 'english' ? 'Lorry No' : 'லாரி எண்'}
                       </Label>
-                      <p className="font-medium">{(outwardEntry as any).lorry_no}</p>
+                      <p className="font-medium">{lorryNo || '—'}</p>
                     </div>
                 </div>
               </div>
@@ -308,7 +368,7 @@ export const MobileEditSaleForm = () => {
                 <Button 
                   type="button" 
                   variant="outline" 
-                  onClick={() => navigate('/bills')}
+                  onClick={() => navigate('/bills', { state: { showDisabledCustomers: location.state?.showDisabledCustomers === true } })}
                   className="flex-1"
                 >
                   {language === 'english' ? 'Cancel' : 'ரத்து'}

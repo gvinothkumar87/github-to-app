@@ -1,4 +1,5 @@
 import { PartySelect, PartyOption } from '@/components/PartySelect';
+import { useAuth } from '@/contexts/AuthContext';
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,8 @@ interface ReceiptFormData {
 }
 
 export const MobileReceiptForm: React.FC = () => {
+  const { user } = useAuth();
+  const requestId = React.useRef<string>();
   const { toast } = useToast();
   const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true, allReportRows: true });
   const { create: createReceipt } = useEnhancedOfflineData('offline_receipts', [], { autoSync: true });
@@ -43,7 +46,7 @@ export const MobileReceiptForm: React.FC = () => {
 
   const generateReceiptNo = () => {
     const timestamp = Date.now();
-    const receiptNo = `RCP${timestamp.toString().slice(-6)}`;
+    const receiptNo = `MOB-${timestamp}`;
     setFormData(prev => ({ ...prev, receipt_no: receiptNo }));
   };
 
@@ -54,6 +57,7 @@ export const MobileReceiptForm: React.FC = () => {
   }, [formData.receipt_no]);
 
   const handleInputChange = (field: keyof ReceiptFormData, value: string | number) => {
+    requestId.current = undefined;
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
@@ -72,10 +76,14 @@ export const MobileReceiptForm: React.FC = () => {
     setLoading(true);
     
     try {
+      if (!user) throw new Error('Sign in to record a receipt');
+      requestId.current ??= crypto.randomUUID();
       await createReceipt({
+        id: requestId.current,
         ...formData,
-        created_by: 'mobile-user' // In real app, get from auth
+        created_by: user.id
       });
+      requestId.current = undefined;
 
       toast({
         title: "Receipt Created",

@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
 import { entryReport } from '@/lib/exports/entryReports';
@@ -123,8 +124,11 @@ export default function Purchases() {
   const [showForm, setShowForm] = useState(false);
 
   // Data states
-  const [entries, setEntries] = useState<InwardEntry[]>([]);
-  const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const visibility = usePartyVisibility('supplier');
+  const [allEntries, setEntries] = useState<InwardEntry[]>([]);
+  const entries = allEntries.filter(row => visibility.includes(row.suppliers));
+  const [allPurchases, setPurchases] = useState<Purchase[]>([]);
+  const purchases = allPurchases.filter(row => visibility.includes(row.suppliers));
   const [loading, setLoading] = useState(false);
 
   // Empty weight input tracking
@@ -161,7 +165,7 @@ export default function Purchases() {
       .from('inward_entries')
       .select(`
         *,
-        suppliers!inner(name_english, name_tamil, code),
+        suppliers!inner(name_english, name_tamil, code, is_active),
         items!inner(name_english, name_tamil, code, unit)
       `)
       .gte('entry_date', tenDaysAgoFormatted)
@@ -186,7 +190,7 @@ export default function Purchases() {
       .from('inward_entries')
       .select(`
         *,
-        suppliers!inner(name_english, name_tamil, code),
+        suppliers!inner(name_english, name_tamil, code, is_active),
         items!inner(name_english, name_tamil, code, unit)
       `)
       .eq('is_completed', false)
@@ -211,7 +215,7 @@ export default function Purchases() {
       .from('purchases')
       .select(`
         *,
-        suppliers (name_english, name_tamil),
+        suppliers (name_english, name_tamil, is_active),
         items (name_english, name_tamil, unit)
       `)
       .order('purchase_date', { ascending: false }).order('id'));
@@ -450,6 +454,7 @@ export default function Purchases() {
           )}
         </div>
 
+        {(activeTab === 'purchase-inward-entries' || activeTab === 'purchase-empty-weight') && visibility.checkbox}
         {(activeTab === 'purchase-inward-entries' || activeTab === 'purchase-empty-weight') &&
           <ExcelButton title="Inward entries" disabled={loading || !entries.length} report={() => entryReport(entries, getDisplayName)} />}
         {/* Inward Entries Tab */}
@@ -478,7 +483,7 @@ export default function Purchases() {
                         <span className="font-medium">
                           {language === 'english' ? 'Supplier: ' : 'சப்ளையர்: '}
                         </span>
-                        {entry.suppliers ? getDisplayName(entry.suppliers) : '-'}
+                        {entry.suppliers ? getDisplayName(entry.suppliers) + visibility.suffix(entry.suppliers) : '-'}
                       </div>
                       <div>
                         <span className="font-medium">
@@ -542,7 +547,7 @@ export default function Purchases() {
                       <TableRow key={entry.id}>
                         <TableCell className="font-medium">{entry.serial_no}</TableCell>
                         <TableCell>{new Date(entry.entry_date).toLocaleDateString()}</TableCell>
-                        <TableCell>{entry.suppliers ? getDisplayName(entry.suppliers) : '-'}</TableCell>
+                        <TableCell>{entry.suppliers ? getDisplayName(entry.suppliers) + visibility.suffix(entry.suppliers) : '-'}</TableCell>
                         <TableCell>{entry.items ? getDisplayName(entry.items) : '-'}</TableCell>
                         <TableCell>{entry.loading_place}</TableCell>
                         <TableCell className="font-mono">{entry.lorry_no}</TableCell>
@@ -597,7 +602,7 @@ export default function Purchases() {
                           <span className="font-medium">
                             {language === 'english' ? 'Supplier: ' : 'சப்ளையர்: '}
                           </span>
-                          {entry.suppliers ? getDisplayName(entry.suppliers) : '-'}
+                          {entry.suppliers ? getDisplayName(entry.suppliers) + visibility.suffix(entry.suppliers) : '-'}
                         </div>
                         <div>
                           <span className="font-medium">
@@ -719,7 +724,7 @@ export default function Purchases() {
                         <TableRow key={entry.id}>
                           <TableCell className="font-medium">{entry.serial_no}</TableCell>
                           <TableCell>{new Date(entry.entry_date).toLocaleDateString()}</TableCell>
-                          <TableCell>{entry.suppliers ? getDisplayName(entry.suppliers) : '-'}</TableCell>
+                          <TableCell>{entry.suppliers ? getDisplayName(entry.suppliers) + visibility.suffix(entry.suppliers) : '-'}</TableCell>
                           <TableCell>{entry.items ? getDisplayName(entry.items) : '-'}</TableCell>
                           <TableCell className="font-mono">{entry.lorry_no}</TableCell>
                           <TableCell>{entry.full_weight} KG</TableCell>
@@ -822,6 +827,7 @@ export default function Purchases() {
         {activeTab === 'purchase-list' && (
           <Card className="shadow-card bg-gradient-card">
             <div className="p-3">
+              {visibility.checkbox}
               <ExcelButton title="Purchase list" disabled={loading || !purchases.length} report={() => ({
                 rows: purchases.map(p => ({ Date: excelDate(p.purchase_date), 'Bill no': p.bill_serial_no,
                   Supplier: p.suppliers && getDisplayName(p.suppliers), Item: p.items && getDisplayName(p.items),
@@ -852,7 +858,7 @@ export default function Purchases() {
                           <span className="font-medium">
                             {language === 'english' ? 'Supplier: ' : 'சப்ளையர்: '}
                           </span>
-                          {purchase.suppliers ? getDisplayName(purchase.suppliers) : '-'}
+                          {purchase.suppliers ? getDisplayName(purchase.suppliers) + visibility.suffix(purchase.suppliers) : '-'}
                         </div>
                         <div className="text-sm">
                           <span className="font-medium">
@@ -894,7 +900,7 @@ export default function Purchases() {
                           <TableRow key={purchase.id}>
                             <TableCell>{format(new Date(purchase.purchase_date), 'dd/MM/yyyy')}</TableCell>
                             <TableCell>{purchase.bill_serial_no || '-'}</TableCell>
-                            <TableCell>{purchase.suppliers ? getDisplayName(purchase.suppliers) : '-'}</TableCell>
+                            <TableCell>{purchase.suppliers ? getDisplayName(purchase.suppliers) + visibility.suffix(purchase.suppliers) : '-'}</TableCell>
                             <TableCell>{purchase.items ? getDisplayName(purchase.items) : '-'}</TableCell>
                             <TableCell>{purchase.mill}</TableCell>
                             <TableCell className="text-right">
@@ -920,7 +926,8 @@ export default function Purchases() {
 
         {/* Purchase Bills Management Tab */}
         {activeTab === 'purchase-bills' && (
-          <UnifiedPurchaseBillsList 
+          <UnifiedPurchaseBillsList
+            suppliers={visibility}
             onEditPurchase={(purchase, inwardEntry, supplier, item) => {
               setEditingPurchase(purchase);
               setLinkedInwardEntry(inwardEntry);
@@ -952,7 +959,13 @@ export default function Purchases() {
   return (
     <SidebarProvider defaultOpen={true}>
       <div className="flex h-svh w-full bg-gray-50">
-        <PurchaseSidebar activeTab={activeTab} onTabChange={setActiveTab} />
+        <PurchaseSidebar activeTab={activeTab} onTabChange={tab => {
+          setShowForm(false);
+          setEditingPurchase(null);
+          setEditingInwardEntry(null);
+          setPrintingPurchase(null);
+          setActiveTab(tab);
+        }} />
         <main className="flex-1 overflow-y-auto w-full relative">
           <SidebarTrigger className="absolute top-4 left-4 z-50 md:hidden bg-white shadow-md rounded-lg p-2" />
           <div className="p-4 md:p-8 w-full animate-fade-in pb-20 md:pb-8">

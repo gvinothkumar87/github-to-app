@@ -132,7 +132,7 @@ export const EditPurchaseForm = ({ purchase, supplier, item, onSuccess, onCancel
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <Label htmlFor="supplier_id">{language === 'english' ? 'Supplier *' : 'சப்ளையர் *'}</Label>
-              <PartySelect role="supplier" value={selectedSupplierId} onValueChange={setSelectedSupplierId}>
+              <PartySelect role="supplier" editingParty={supplier} value={selectedSupplierId} onValueChange={setSelectedSupplierId}>
                 <SelectTrigger className="w-full mt-1">
                   <SelectValue placeholder="Select Supplier" />
                 </SelectTrigger>

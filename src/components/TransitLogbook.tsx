@@ -52,7 +52,9 @@ export const TransitLogbook = () => {
   const [editingItem, setEditingItem] = useState<any>(null);
 
   // Data states
-  const [entries, setEntries] = useState<OutwardEntry[]>([]);
+  const [allEntries, setEntries] = useState<OutwardEntry[]>([]);
+  const outward = usePartyVisibility('customer');
+  const entries = allEntries.filter(row => outward.includes(row.customers));
   const loadWeightEntries = entries.filter(entry => loadCustomerId === 'all' || entry.customer_id === loadCustomerId);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [items, setItems] = useState<Item[]>([]);
@@ -147,7 +149,7 @@ export const TransitLogbook = () => {
       .from('outward_entries')
       .select(`
         *,
-        customers!inner(name_english, name_tamil, code),
+        customers!inner(name_english, name_tamil, code, is_active),
         items!inner(name_english, name_tamil, code, unit, unit_weight, gst_percentage)
       `)
       .gte('entry_date', tenDaysAgoFormatted)
@@ -173,7 +175,7 @@ export const TransitLogbook = () => {
       .from('outward_entries')
       .select(`
         *,
-        customers!inner(name_english, name_tamil, code),
+        customers!inner(name_english, name_tamil, code, is_active),
         items!inner(name_english, name_tamil, code, unit, unit_weight, gst_percentage)
       `)
       .eq('is_completed', false)
@@ -600,7 +602,8 @@ export const TransitLogbook = () => {
             </Button>
           )}
 
-          {(activeTab === 'entries' || activeTab === 'load-weight') &&
+          {activeTab === 'entries' && outward.checkbox}
+        {(activeTab === 'entries' || activeTab === 'load-weight') &&
             <ExcelButton title="Outward entries" disabled={loading || !(activeTab === 'entries' ? entries : loadWeightEntries).length}
               report={() => entryReport(activeTab === 'entries' ? entries : loadWeightEntries, getDisplayName)} />}
           {activeTab === 'admin-delete' && (
@@ -637,7 +640,7 @@ export const TransitLogbook = () => {
                         <span className="font-medium">
                           {language === 'english' ? 'Customer: ' : 'வாடிக்கையாளர்: '}
                         </span>
-                        {entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-'}
+                        {entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) + outward.suffix(entry.customers) : '-'}
                       </div>
                       <div>
                         <span className="font-medium">
@@ -710,7 +713,7 @@ export const TransitLogbook = () => {
                       <TableRow key={entry.id}>
                         <TableCell className="font-medium">{entry.serial_no}</TableCell>
                         <TableCell>{new Date(entry.entry_date).toLocaleDateString()}</TableCell>
-                        <TableCell>{entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-'}</TableCell>
+                        <TableCell>{entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) + outward.suffix(entry.customers) : '-'}</TableCell>
                         <TableCell>{entry.items ? getDisplayName(entry.items) : '-'}</TableCell>
                         <TableCell>
                           {entry.loading_place || '-'}
@@ -865,11 +868,11 @@ export const TransitLogbook = () => {
               <CardContent>
                 <div className="mb-4 max-w-md">
                   <label htmlFor="load-customer" className="text-sm font-medium">{language === 'english' ? 'Select Customer' : 'வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்'}</label>
-                  <PartySelect role="customer" allowDisabled value={loadCustomerId} onValueChange={setLoadCustomerId}>
+                  <PartySelect role="customer" visibility={outward} allowDisabled value={loadCustomerId} onValueChange={setLoadCustomerId}>
                     <SelectTrigger id="load-customer"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">{language === 'english' ? 'All Customers' : 'அனைத்து வாடிக்கையாளர்கள்'}</SelectItem>
-                      {customers.filter(customer => entries.some(entry => entry.customer_id === customer.id)).map(customer => (
+                      {customers.filter(customer => allEntries.some(entry => entry.customer_id === customer.id)).map(customer => (
                         <PartyOption party={customer} key={customer.id} value={customer.id}>{getPartyDisplayName(customer, getDisplayName)} ({customer.code})</PartyOption>
                       ))}
                     </SelectContent>
@@ -896,7 +899,7 @@ export const TransitLogbook = () => {
                           <span className="font-medium">
                             {language === 'english' ? 'Customer: ' : 'வாடிக்கையாளர்: '}
                           </span>
-                          {entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-'}
+                          {entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) + outward.suffix(entry.customers) : '-'}
                         </div>
                         <div>
                           <span className="font-medium">
@@ -1034,7 +1037,7 @@ export const TransitLogbook = () => {
                           <TableRow>
                             <TableCell className="font-medium">{entry.serial_no}</TableCell>
                             <TableCell>{new Date(entry.entry_date).toLocaleDateString()}</TableCell>
-                            <TableCell>{entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) : '-'}</TableCell>
+                            <TableCell>{entry.customers ? getPartyDisplayName(entry.customers, getDisplayName) + outward.suffix(entry.customers) : '-'}</TableCell>
                             <TableCell>{entry.items ? getDisplayName(entry.items) : '-'}</TableCell>
                             <TableCell>
                               {entry.loading_place || '-'}

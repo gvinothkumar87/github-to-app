@@ -1,4 +1,4 @@
-import { PartySelect, PartyOption } from '@/components/PartySelect';
+import { PartySelect, PartyOption, usePartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
 import { SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -23,16 +23,19 @@ const MobileTransitList: React.FC = () => {
   const navigate = useNavigate();
   const [selectedEntry, setSelectedEntry] = useState<any>(null);
   const [showLoadWeightModal, setShowLoadWeightModal] = useState(false);
-  const { data: outwardEntries, loading, isOnline, refresh, isServicesReady, error, remove } = useEnhancedOfflineData('offline_outward_entries', [], { autoSync: true, allReportRows: true });
-  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { autoSync: true, allReportRows: true });
+  const { data: allEntries, loading, isOnline, refresh, isServicesReady, error, remove } = useEnhancedOfflineData('offline_outward_entries', [], { autoSync: true, allReportRows: true });
+  const { data: customers } = useEnhancedOfflineData<import('@/types').Customer>('offline_customers', [], { autoSync: true, allReportRows: true });
   const { data: items } = useEnhancedOfflineData('offline_items', [], { autoSync: true, allReportRows: true });
   
+  const visibility = usePartyVisibility('customer');
+  const byId = new Map(customers.map(c => [c.id, c]));
+  const outwardEntries = allEntries.filter((entry: any) => visibility.includes(byId.get(entry.customer_id)));
   const [customerFilter, setCustomerFilter] = useState('all');
   const [activeTab, setActiveTab] = useState<'pending' | 'completed'>('pending');
 
   const getCustomerName = (customerId: string) => {
-    const customer = customers.find((c: any) => c.id === customerId) as any;
-    return customer ? getPartyDisplayName(customer, getDisplayName) : 'Unknown Customer';
+    const customer = byId.get(customerId);
+    return customer ? getPartyDisplayName(customer, getDisplayName) + visibility.suffix(customer) : 'Unknown Customer';
   };
 
   const getItemName = (itemId: string) => {
@@ -139,7 +142,7 @@ const MobileTransitList: React.FC = () => {
 
         <div>
           <label htmlFor="transit-customer" className="text-sm font-medium">{language === 'english' ? 'Select Customer' : 'வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்'}</label>
-          <PartySelect role="customer" allowDisabled value={customerFilter} onValueChange={setCustomerFilter}>
+          <PartySelect role="customer" visibility={visibility} allowDisabled value={customerFilter} onValueChange={setCustomerFilter}>
             <SelectTrigger id="transit-customer"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{language === 'english' ? 'All Customers' : 'அனைத்து வாடிக்கையாளர்கள்'}</SelectItem>

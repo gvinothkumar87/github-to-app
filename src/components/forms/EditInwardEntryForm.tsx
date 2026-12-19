@@ -167,7 +167,7 @@ export const EditInwardEntryForm = ({ inwardEntry, supplier, item, onSuccess, on
                 <Label htmlFor="supplierSelect" className="text-xs font-medium">
                   {language === 'english' ? 'Supplier *' : 'சப்ளையர் *'}
                 </Label>
-                <PartySelect role="supplier" value={selectedSupplierId} onValueChange={setSelectedSupplierId}>
+                <PartySelect role="supplier" editingParty={supplier} value={selectedSupplierId} onValueChange={setSelectedSupplierId}>
                   <SelectTrigger id="supplierSelect" className="w-full bg-background mt-1">
                     <SelectValue placeholder="Select Supplier" />
                   </SelectTrigger>

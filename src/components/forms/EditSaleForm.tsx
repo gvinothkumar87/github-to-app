@@ -41,6 +41,7 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
   const { locations } = useLocations();
   const isMultiProduct = sale._isGrouped && sale._allSales && sale._allSales.length > 1;
   
+  const originalLines: Sale[] = isMultiProduct ? sale._allSales : [sale];
   // Initialize line items for editing
   const [lineItems, setLineItems] = useState<LineItemEdit[]>(() => {
     if (isMultiProduct) {
@@ -142,6 +143,9 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
 
   const calculateLineItemTotal = (lineItem: LineItemEdit) => {
     const rate = parseFloat(lineItem.rate) || 0;
+    const original = originalLines.find(row => row.id === lineItem.sale_id);
+    if (original && original.item_id === lineItem.item.id && Number(original.rate) === rate &&
+        Number(original.quantity) === Number(lineItem.quantity)) return Number(original.total_amount);
     const baseAmount = lineItem.quantity * rate;
     const gstPercent = lineItem.item.gst_percentage || 0;
     const gstAmount = baseAmount * (gstPercent / 100);
@@ -158,54 +162,12 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
     return load - empty;
   };
 
-  const deleteLineItem = async (lineItemId: string, saleId: string) => {
-    if (lineItems.length === 1) {
-      toast({
-        title: language === 'english' ? 'Error' : 'பிழை',
-        description: language === 'english' 
-          ? 'Cannot delete the only item. Delete the entire bill from the main list instead.'
-          : 'ஒரே ஒரு பொருளை நீக்க முடியாது. அதற்கு பதிலாக முழு பில்லையும் நீக்கவும்.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (!window.confirm(language === 'english' ? 'Are you sure you want to delete this item?' : 'இந்த பொருளை நீக்க விரும்புகிறீர்களா?')) {
-      return;
-    }
-
-    setLoading(true);
-    try {
-      // 1. Delete ledger
-      const { error: ledgerErr } = await supabase
-        .from('customer_ledger')
-        .delete()
-        .eq('reference_id', saleId)
-        .eq('transaction_type', 'sale');
-      if (ledgerErr) throw ledgerErr;
-
-      // 2. Delete sale
-      const { error: saleErr } = await supabase
-        .from('sales')
-        .delete()
-        .eq('id', saleId);
-      if (saleErr) throw saleErr;
-
-      // 3. Update state
-      setLineItems(lineItems.filter(li => li.id !== lineItemId));
-      
-      toast({
-        title: language === 'english' ? 'Success' : 'வெற்றி',
-        description: language === 'english' ? 'Item deleted successfully' : 'பொருள் வெற்றிகரமாக நீக்கப்பட்டது',
-      });
-    } catch (error: any) {
-      toast({
-        title: language === 'english' ? 'Error' : 'பிழை',
-        description: error.message || 'Failed to delete item',
-        variant: 'destructive',
-      });
-    } finally {
-      setLoading(false);
+  const removeLineItem = (id: string) => {
+    if (lineItems.length <= 1) return;
+    if (window.confirm(language === 'english'
+      ? 'Remove this product when you save the bill? Cancel the edit to keep it.'
+      : 'பில்லை சேமிக்கும்போது இந்தப் பொருளை நீக்க வேண்டுமா?')) {
+      setLineItems(lines => lines.filter(line => line.id !== id));
     }
   };
 
@@ -248,7 +210,7 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
       }
 
       // Exclude every row of this invoice, including grouped products.
-      const editedIds = new Set(lineItems.map(line => line.sale_id));
+      const editedIds = new Set(originalLines.map(line => line.id));
       const existingBills: { bill_serial_no: string; sale_date: string }[] = [];
       for (let offset = 0; ; offset += 1000) {
         const { data: bills, error } = await supabase.from('sales')
@@ -260,72 +222,36 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
       const validation = validateBillSequence(billSerialNo.trim(), saleDate, existingBills, /^D\d+$/i.test(billSerialNo.trim()));
       if (!validation.isValid) throw new Error(language === 'english' ? validation.errorEn : validation.errorTa);
 
-      // If the bill number has changed, clear the old E-Invoice and E-Way Bill details
-      if (billSerialNo !== sale.bill_serial_no) {
-        const saleIds = lineItems.map(item => item.sale_id);
-        const { error: clearError } = await supabase
-          .from('sales')
-          .update({
-            irn: null,
-            ack_no: null,
-            ack_date: null,
-            signed_invoice: null,
-            signed_qrcode: null,
-            einvoice_status: null,
-            eway_bill_no: null,
-            eway_bill_date: null,
-            eway_bill_status: null
-          })
-          .in('id', saleIds);
-          
-        if (clearError) throw clearError;
-      }
-
-      // Update each sale in the line items
-      for (const lineItem of lineItems) {
-        const newRate = parseFloat(lineItem.rate);
-        const baseAmount = lineItem.quantity * newRate;
-        const gstPercent = lineItem.item.gst_percentage || 0;
-        const gstAmount = baseAmount * (gstPercent / 100);
-        const totalAmount = baseAmount + gstAmount;
-
-        const saleData = {
-          customer_id: selectedCustomerId,
-          ship_to_address_id: shipToAddressId,
-          item_id: lineItem.item.id,
-          quantity: lineItem.quantity.toString(),
-          loading_place: loadingPlace,
-          lorry_no: lorryNo,
-          rate: newRate.toString(),
-          total_amount: totalAmount.toString(),
-          base_amount: baseAmount.toString(),
-          gst_amount: gstAmount.toString(),
-          irn: billSerialNo !== sale.bill_serial_no ? null : (irn || null),
-          bill_serial_no: billSerialNo.trim(),
-          sale_date: saleDate
-        };
-
-        // For first item, update outward entry if it exists
-        const outwardEntryData = (lineItem.id === lineItems[0].id && outwardEntry) ? {
-          loading_place: loadingPlace,
-          lorry_no: lorryNo,
-          driver_mobile: driverMobile,
-          remarks,
-          load_weight: loadWeight || null,
-          empty_weight: emptyWeight || null
-        } : null;
-
-        const { data, error } = await supabase.rpc('update_sale_with_ledger', {
-          p_sale_id: lineItem.sale_id,
-          p_sale_data: saleData,
-          p_outward_entry_data: outwardEntryData,
-          p_user_id: user.id
-        });
-
-        if (error) throw error;
-        
-        const result = data as any;
-        if (result?.error) throw new Error(result.error);
+      // Submit the original membership, even for products removed in the editor.
+      // The database locks the group and verifies every version before writing.
+      const lines = originalLines.map(original => {
+        const line = lineItems.find(li => li.sale_id === original.id);
+        const snapshot = { id: original.id, version: original.updated_at };
+        if (!line) return { ...snapshot, removed: true };
+        return { ...snapshot, item_id: line.item.id, quantity: Number(line.quantity), rate: Number(line.rate) };
+      });
+      const dispatchChanged = outwardEntry && (
+        driverMobile !== (outwardEntry.driver_mobile || '') || remarks !== (outwardEntry.remarks || '') ||
+        Number(loadWeight || 0) !== Number(outwardEntry.load_weight ?? 0) ||
+        Number(emptyWeight || 0) !== Number(outwardEntry.empty_weight ?? 0)
+      );
+      const { data, error } = await supabase.rpc('edit_sales_invoice', {
+        p_bill: {
+          old_customer: sale.customer_id, old_date: sale.sale_date, old_no: sale.bill_serial_no,
+          customer_id: selectedCustomerId, sale_date: saleDate, bill_serial_no: billSerialNo.trim(),
+          loading_place: loadingPlace, lorry_no: lorryNo, ship_to_address_id: shipToAddressId,
+          irn: irn || null,
+        },
+        p_lines: lines,
+        p_outward: dispatchChanged && outwardEntry ? {
+          id: outwardEntry.id, driver_mobile: driverMobile, remarks,
+          load_weight: loadWeight || null, empty_weight: emptyWeight || null,
+        } : null,
+      });
+      if (error) throw error;
+      const result = data as { success?: boolean; line_count?: number; customer_id?: string } | null;
+      if (!result?.success || result.line_count !== lineItems.length || result.customer_id !== selectedCustomerId) {
+        throw new Error('Could not confirm the complete bill update. Refresh before retrying.');
       }
 
       toast({
@@ -370,7 +296,7 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
                 <Label htmlFor="customerSelect" className="text-xs font-medium">
                   {language === 'english' ? 'Customer / Supplier *' : 'வாடிக்கையாளர் / சப்ளையர் *'}
                 </Label>
-                <PartySelect role="customer" value={selectedCustomerId} onValueChange={id => { setSelectedCustomerId(id); setShipToAddressId(null); }}>
+                <PartySelect role="customer" editingParty={customer} value={selectedCustomerId} onValueChange={id => { setSelectedCustomerId(id); setShipToAddressId(null); }}>
                   <SelectTrigger id="customerSelect" className="w-full mt-1 bg-background">
                     <SelectValue placeholder={language === 'english' ? 'Select customer' : 'வாடிக்கையாளரை தேர்ந்தெடுக்கவும்'}>
                       {currentCustomer ? `${getDisplayName(currentCustomer)} (${currentCustomer.code})` : undefined}
@@ -499,7 +425,7 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
                       variant="ghost" 
                       size="icon" 
                       className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                      onClick={() => deleteLineItem(lineItem.id, lineItem.sale_id)}
+                      onClick={() => removeLineItem(lineItem.id)}
                       disabled={loading}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -519,7 +445,7 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
                     <Input
                       id={`rate-${lineItem.id}`}
                       type="number"
-                      step="0.01"
+                      step="any"
                       value={lineItem.rate}
                       onChange={(e) => updateLineItem(lineItem.id, 'rate', e.target.value)}
                       required

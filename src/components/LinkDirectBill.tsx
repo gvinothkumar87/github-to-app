@@ -6,8 +6,10 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { Textarea } from './ui/textarea';
+import { usePartyVisibility } from './PartySelect';
 
 interface Props {
+  saleCustomers: ReadonlyMap<string, { is_active: boolean }>;
   entry: OutwardEntry;
   customer: string;
   item?: string;
@@ -51,11 +53,13 @@ async function reviewDispatch(entry: OutwardEntry) {
   return { row };
 }
 
-export function LinkDirectBill({ entry, customer, item, onLinked }: Props) {
+export function LinkDirectBill({ entry, customer, item, onLinked, saleCustomers }: Props) {
+  const visibility = usePartyVisibility('customer');
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState<Awaited<ReturnType<typeof reviewDispatch>>>();
   const [sale, setSale] = useState<DirectBill>();
   const [bills, setBills] = useState<DirectBill[]>();
+  const page = bills?.slice(0, 20).filter(b => visibility.includes(saleCustomers.get(b.customer_id)));
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const [reason, setReason] = useState('');
@@ -151,13 +155,14 @@ export function LinkDirectBill({ entry, customer, item, onLinked }: Props) {
           <input className="w-full rounded-md border bg-background px-3 py-2 text-sm" type="search"
             aria-label="Search all direct bills" placeholder="Search bill number, customer, vehicle or mill"
             value={search} onChange={e => { setSearch(e.target.value); setOffset(0); }} />
+          {visibility.checkbox}
           {!bills && !error && <p role="status">Loading direct bills…</p>}
           {bills && <>
-            {!bills.length && <p>No unlinked direct bills found.</p>}
+            {!page?.length && <p>No matching direct bills on this page.</p>}
             <div className="max-h-[35vh] space-y-2 overflow-y-auto">
-              {bills.slice(0, 20).map(bill => <button type="button" key={bill.id}
+              {page?.map(bill => <button type="button" key={bill.id}
                 className="w-full rounded-md border p-3 text-left hover:bg-muted"
-                onClick={() => setSale(bill)}><BillDetails bill={bill} /></button>)}
+                onClick={() => setSale(bill)}><BillDetails bill={bill} />{visibility.suffix(saleCustomers.get(bill.customer_id))}</button>)}
             </div>
             {(offset > 0 || bills.length > 20) && <div className="flex items-center justify-between">
               <Button size="sm" variant="outline" disabled={!offset} onClick={() => setOffset(offset - 20)}>Previous</Button>

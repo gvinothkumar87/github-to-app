@@ -1,3 +1,4 @@
+import { postMobileReceipt } from './postMobileReceipt';
 import { supabase } from '@/integrations/supabase/client';
 import { databaseService, OfflineRecord } from './database.service';
 import { networkService } from './network.service';
@@ -239,23 +240,10 @@ export class SyncService {
 
     switch (operation) {
       case 'CREATE':
-        // Check for receipt number conflicts and resolve them
-        const resolvedData = await this.resolveReceiptNumberConflicts(data);
-        
-        const { error: insertError } = await table.insert({
-          receipt_no: resolvedData.receipt_no, // This will be the new resolved receipt number
-          customer_id: resolvedData.customer_id,
-          amount: resolvedData.amount,
-          receipt_date: resolvedData.receipt_date,
-          payment_method: resolvedData.payment_method,
-          remarks: resolvedData.remarks,
-          created_by: resolvedData.created_by
-        });
-        if (insertError) throw insertError;
-        
-        // Update local database with new receipt number if it changed
-        if (resolvedData.receipt_no !== data.receipt_no) {
-          await this.updateLocalReceiptNumber(data.id, resolvedData.receipt_no);
+        const receipt = await postMobileReceipt(data);
+        if (receipt.id !== data.id) {
+          await databaseService.replaceLocalId('receipts', data.id, receipt.id);
+          data.id = receipt.id;
         }
         break;
 
@@ -847,83 +835,6 @@ export class SyncService {
       console.error('Error generating missing bill number:', error);
       const fallbackBill = `BILL-${Date.now()}`;
       return { ...data, bill_serial_no: fallbackBill };
-    }
-  }
-
-  private async resolveReceiptNumberConflicts(data: any): Promise<any> {
-    if (!data.receipt_no) return data; // No receipt number to check
-
-    try {
-      // Check if receipt number already exists in Supabase
-      const { data: existingReceipts, error } = await supabase
-        .from('receipts')
-        .select('receipt_no')
-        .eq('receipt_no', data.receipt_no)
-        .limit(1);
-
-      if (error) throw error;
-
-      // If receipt number already exists, generate a new one
-      if (existingReceipts && existingReceipts.length > 0) {
-        // Get the highest existing receipt number
-        const { data: maxReceipt, error: maxError } = await supabase
-          .from('receipts')
-          .select('receipt_no')
-          .not('receipt_no', 'is', null)
-          .order('receipt_no', { ascending: false })
-          .limit(1);
-
-        if (maxError) throw maxError;
-
-        // Generate new receipt number based on pattern
-        let newReceiptNo: string;
-        if (maxReceipt && maxReceipt.length > 0 && maxReceipt[0].receipt_no) {
-          // Extract number from existing receipt and increment
-          const match = maxReceipt[0].receipt_no.match(/(\d+)$/);
-          if (match) {
-            const currentNum = parseInt(match[1]);
-            const prefix = maxReceipt[0].receipt_no.replace(/\d+$/, '');
-            newReceiptNo = `${prefix}${(currentNum + 1).toString().padStart(match[1].length, '0')}`;
-          } else {
-            // Fallback if pattern doesn't match
-            newReceiptNo = `REC-${Date.now()}`;
-          }
-        } else {
-          // No existing receipts, create first one
-          newReceiptNo = data.receipt_no.includes('-') 
-            ? data.receipt_no.replace(/\d+$/, '1')
-            : 'REC-1';
-        }
-
-        console.log(`Receipt number conflict resolved: ${data.receipt_no} → ${newReceiptNo}`);
-        
-        return {
-          ...data,
-          receipt_no: newReceiptNo
-        };
-      }
-
-      return data; // No conflict, return as-is
-    } catch (error) {
-      console.error('Error resolving receipt number conflict:', error);
-      // Fallback: use timestamp-based receipt number
-      const fallbackReceipt = `REC-${Date.now()}`;
-      return {
-        ...data,
-        receipt_no: fallbackReceipt
-      };
-    }
-  }
-
-  private async updateLocalReceiptNumber(id: string, newReceiptNo: string): Promise<void> {
-    try {
-      await databaseService.update('receipts', id, { 
-        receipt_no: newReceiptNo,
-        sync_status: 'synced' // Mark as synced since it's now updated with server data
-      });
-      console.log(`Updated local receipt ${id} with new receipt number: ${newReceiptNo}`);
-    } catch (error) {
-      console.error('Error updating local receipt number:', error);
     }
   }
 

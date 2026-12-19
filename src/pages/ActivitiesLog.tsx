@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
 import { reportPages } from '@/lib/exports/reportPages';
@@ -30,7 +31,12 @@ interface UnifiedActivity {
 
 export default function ActivitiesLog() {
   const { language, getDisplayName } = useLanguage();
-  const [activities, setActivities] = useState<UnifiedActivity[]>([]);
+  const [allActivities, setActivities] = useState<UnifiedActivity[]>([]);
+  const customers = usePartyVisibility('customer');
+  const suppliers = usePartyVisibility('supplier');
+  const activities = allActivities.filter(({ raw_data }) => raw_data.supplier_id
+    ? suppliers.includes(raw_data.suppliers)
+    : customers.includes(raw_data.customers));
   const [loading, setLoading] = useState(true);
   const { locations } = useLocations();
 
@@ -282,6 +288,10 @@ export default function ActivitiesLog() {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            <div className="mb-3 flex flex-wrap gap-x-6">
+              {customers.checkbox}
+              {suppliers.checkbox}
+            </div>
             <div className="mb-3">
               <ExcelButton title="Activities log" disabled={loading || !activities.length} report={() => ({
                 rows: activities.map(a => ({ Date: excelDate(a.date), Type: getActivityTypeLabel(a.type),
@@ -383,7 +393,7 @@ export default function ActivitiesLog() {
                           </Badge>
                         </TableCell>
                         <TableCell className="font-medium">{activity.reference_no}</TableCell>
-                        <TableCell>{activity.party_name}</TableCell>
+                        <TableCell>{activity.party_name}{customers.suffix(activity.raw_data.suppliers ?? activity.raw_data.customers)}</TableCell>
                         <TableCell className="max-w-[200px] truncate" title={activity.details}>
                           {activity.details}
                         </TableCell>

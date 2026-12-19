@@ -1,3 +1,4 @@
+import { postMobileReceipt, type MobileReceiptInput } from '../services/postMobileReceipt';
 import { getLiveReadClient, useLiveRevision, hasLocalReads } from '@/integrations/powersync/runtime';
 import { useState, useEffect } from 'react';
 import { databaseService } from '../services/database.service';
@@ -117,6 +118,12 @@ export function useEnhancedOfflineData<T>(
     if (ONLINE_ONLY || isOnline) {
       const normalizedTable = normalizeTableName(table);
       
+      if (normalizedTable === 'receipts') {
+        const receipt = await postMobileReceipt(item as unknown as MobileReceiptInput);
+        await loadData();
+        return receipt.id;
+      }
+
       // Special handling for sales to maintain transactional integrity
       if (normalizedTable === 'sales') {
         const saleItem = item as any;

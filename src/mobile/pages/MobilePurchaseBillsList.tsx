@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MobileLayout } from '../components/MobileLayout';
@@ -15,6 +16,7 @@ type BillAction = { supplier: Supplier; item: Item } & (
 );
 
 const MobilePurchaseBillsList: React.FC = () => {
+  const suppliers = usePartyVisibility('supplier');
   const navigate = useNavigate();
   const { language } = useLanguage();
   const [action, setAction] = useState<BillAction | null>(null);
@@ -35,6 +37,7 @@ const MobilePurchaseBillsList: React.FC = () => {
               supplier={action.supplier} item={action.item} onClose={close} />
           ) : (
             <UnifiedPurchaseBillsList
+              suppliers={suppliers}
               onEditPurchase={(purchase, _, supplier, item) => setAction({ kind: 'edit', purchase, supplier, item })}
               onEditInwardEntry={(inwardEntry, supplier, item) => setAction({ kind: 'inward', inwardEntry, supplier, item })}
               onPrintPurchase={(purchase, inwardEntry, supplier, item) => setAction({ kind: 'print', purchase, inwardEntry, supplier, item })}

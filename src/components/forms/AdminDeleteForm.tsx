@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,7 +27,9 @@ export const AdminDeleteForm: React.FC<AdminDeleteFormProps> = ({ onSuccess, onC
   const { language, getDisplayName } = useLanguage();
   const { toast } = useToast();
   
-  const [entries, setEntries] = useState<ExtendedOutwardEntry[]>([]);
+  const visibility = usePartyVisibility('customer');
+  const [allEntries, setEntries] = useState<ExtendedOutwardEntry[]>([]);
+  const entries = allEntries.filter(entry => visibility.includes(entry.customers));
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editingEntry, setEditingEntry] = useState<ExtendedOutwardEntry | null>(null);
@@ -247,6 +250,7 @@ export const AdminDeleteForm: React.FC<AdminDeleteFormProps> = ({ onSuccess, onC
         </CardHeader>
       </Card>
 
+      {visibility.checkbox}
       {/* Mobile view */}
       <div className="block md:hidden space-y-4">
         {entries.map((entry) => {
@@ -271,7 +275,7 @@ export const AdminDeleteForm: React.FC<AdminDeleteFormProps> = ({ onSuccess, onC
                     <span className="font-medium text-muted-foreground">
                       {language === 'english' ? 'Customer:' : 'வாடிக்கையாளர்:'}
                     </span>
-                    <p>{getDisplayName(entry.customers)}</p>
+                    <p>{getDisplayName(entry.customers)}{visibility.suffix(entry.customers)}</p>
                   </div>
                   <div>
                     <span className="font-medium text-muted-foreground">
@@ -431,7 +435,7 @@ export const AdminDeleteForm: React.FC<AdminDeleteFormProps> = ({ onSuccess, onC
                     <TableRow key={entry.id}>
                       <TableCell className="font-medium">#{entry.serial_no}</TableCell>
                       <TableCell>{format(new Date(entry.entry_date), 'dd/MM/yyyy')}</TableCell>
-                      <TableCell>{getDisplayName(entry.customers)}</TableCell>
+                      <TableCell>{getDisplayName(entry.customers)}{visibility.suffix(entry.customers)}</TableCell>
                       <TableCell>{getDisplayName(entry.items)}</TableCell>
                       <TableCell className="font-mono">{entry.lorry_no}</TableCell>
                       <TableCell className="font-mono">{entry.driver_mobile}</TableCell>

@@ -8253,6 +8253,10 @@ export type Database = {
         Args: { p_success?: boolean; p_transaction_id: string }
         Returns: undefined
       }
+      edit_sales_invoice: {
+        Args: { p_bill: Json; p_lines: Json; p_outward?: Json }
+        Returns: Json
+      }
       update_sale_with_ledger: {
         Args: {
           p_outward_entry_data: Json

@@ -1,7 +1,8 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { MobileLayout } from '../components/MobileLayout';
 import { OfflineStatusBanner } from '../components/OfflineStatusBanner';
 import { useEnhancedOfflineData } from '../hooks/useEnhancedOfflineData';
@@ -35,13 +36,16 @@ export const MobileBillsList = () => {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const { data: sales, loading: salesLoading, refresh } = useEnhancedOfflineData('offline_sales', [], { allReportRows: true });
-  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { allReportRows: true });
+  const { data: customers } = useEnhancedOfflineData<import('@/types').Customer>('offline_customers', [], { allReportRows: true });
   const { data: items } = useEnhancedOfflineData('offline_items', [], { allReportRows: true });
   const { data: outwardEntries } = useEnhancedOfflineData('offline_outward_entries', [], { allReportRows: true });
 
+  const location = useLocation();
+  const visibility = usePartyVisibility('customer', location.state?.showDisabledCustomers === true);
+  const byId = new Map(customers.map(c => [c.id, c]));
   const getCustomerName = (customerId: string) => {
-    const customer = customers.find((c: any) => c.id === customerId);
-    return customer ? getDisplayName(customer as any) : 'Unknown';
+    const customer = byId.get(customerId);
+    return customer ? getDisplayName(customer) + visibility.suffix(customer) : 'Unknown';
   };
 
   const getItemName = (itemId: string) => {
@@ -53,11 +57,13 @@ export const MobileBillsList = () => {
     return outwardEntries.find((e: any) => e.id === entryId);
   };
 
-  const filteredSales = sales.filter((sale: any) =>
-    (sale.bill_serial_no && sale.bill_serial_no.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    getCustomerName(sale.customer_id).toLowerCase().includes(searchTerm.toLowerCase()) ||
-    getItemName(sale.item_id).toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredSales = sales
+    .filter((row: { customer_id: string }) => visibility.includes(byId.get(row.customer_id)))
+    .filter((sale: any) =>
+      (sale.bill_serial_no && sale.bill_serial_no.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      getCustomerName(sale.customer_id).toLowerCase().includes(searchTerm.toLowerCase()) ||
+      getItemName(sale.item_id).toLowerCase().includes(searchTerm.toLowerCase())
+    );
 
   // Find repeated bill numbers in filtered sales
   const billNoCounts = new Map<string, number>();
@@ -80,7 +86,7 @@ export const MobileBillsList = () => {
   });
 
   const handleEditSale = (sale: any) => {
-    navigate(`/sales/${sale.id}/edit`);
+    navigate(`/sales/${sale.id}/edit`, { state: { showDisabledCustomers: visibility.showDisabled } });
   };
 
   const handlePrintSale = (sale: any) => {
@@ -157,6 +163,7 @@ export const MobileBillsList = () => {
       <OfflineStatusBanner isOnline={true} isServicesReady={true} />
 
       <div className="space-y-4">
+        {visibility.checkbox}
         {/* Search */}
         <Card>
           <CardContent className="p-4">

@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { entryReport } from '@/lib/exports/entryReports';
 import { reportPages } from '@/lib/exports/reportPages';
@@ -17,7 +18,9 @@ const MobileInwardEntries: React.FC = () => {
   const navigate = useNavigate();
   const { language, getDisplayName } = useLanguage();
   const { toast } = useToast();
-  const [entries, setEntries] = useState<InwardEntry[]>([]);
+  const visibility = usePartyVisibility('supplier');
+  const [allEntries, setEntries] = useState<InwardEntry[]>([]);
+  const entries = allEntries.filter(row => visibility.includes(row.suppliers));
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -34,7 +37,7 @@ const MobileInwardEntries: React.FC = () => {
       .from('inward_entries')
       .select(`
         *,
-        suppliers!inner(name_english, name_tamil, code),
+        suppliers!inner(name_english, name_tamil, code, is_active),
         items!inner(name_english, name_tamil, code, unit)
       `)
       .gte('entry_date', tenDaysAgoFormatted)
@@ -64,6 +67,7 @@ const MobileInwardEntries: React.FC = () => {
           </Button>
         </div>
 
+        {visibility.checkbox}
         <ExcelButton title="Inward entries" disabled={loading || !entries.length} report={() => entryReport(entries, getDisplayName)} />
         {loading ? (
            <div className="text-center py-8 text-muted-foreground">Loading...</div>
@@ -89,7 +93,7 @@ const MobileInwardEntries: React.FC = () => {
                     <span className="font-medium">
                       {language === 'english' ? 'Supplier: ' : 'சப்ளையர்: '}
                     </span>
-                    {entry.suppliers ? getDisplayName(entry.suppliers) : '-'}
+                    {entry.suppliers ? getDisplayName(entry.suppliers) + visibility.suffix(entry.suppliers) : '-'}
                   </div>
                   <div>
                     <span className="font-medium">

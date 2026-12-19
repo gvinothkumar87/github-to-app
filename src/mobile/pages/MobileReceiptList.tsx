@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { receiptReport } from '@/lib/exports/entryReports';
 import React, { useState } from 'react';
@@ -20,18 +21,22 @@ export const MobileReceiptList = () => {
   const [searchTerm, setSearchTerm] = useState('');
 
   const { data: receipts, loading: receiptsLoading, remove } = useEnhancedOfflineData<import('@/types').Receipt>('offline_receipts', [], { allReportRows: true });
-  const { data: customers } = useEnhancedOfflineData('offline_customers', [], { allReportRows: true });
+  const { data: customers } = useEnhancedOfflineData<import('@/types').Customer>('offline_customers', [], { allReportRows: true });
 
+  const visibility = usePartyVisibility('customer');
+  const byId = new Map(customers.map(c => [c.id, c]));
   const getCustomerName = (customerId: string) => {
-    const customer = customers.find((c: any) => c.id === customerId);
-    return customer ? getDisplayName(customer as any) : 'Unknown';
+    const customer = byId.get(customerId);
+    return customer ? getDisplayName(customer) + visibility.suffix(customer) : 'Unknown';
   };
 
-  const filteredReceipts = receipts.filter((receipt: any) => 
-    (receipt.receipt_no && receipt.receipt_no.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    getCustomerName(receipt.customer_id).toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (receipt.payment_method && receipt.payment_method.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  const filteredReceipts = receipts
+    .filter((row: { customer_id: string }) => visibility.includes(byId.get(row.customer_id)))
+    .filter((receipt: any) =>
+      (receipt.receipt_no && receipt.receipt_no.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      getCustomerName(receipt.customer_id).toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (receipt.payment_method && receipt.payment_method.toLowerCase().includes(searchTerm.toLowerCase()))
+    );
 
   const handleDeleteReceipt = async (receiptId: string) => {
     if (confirm(language === 'english' ? 'Are you sure you want to delete this receipt?' : 'இந்த ரசீதை நீக்க விரும்புகிறீர்களா?')) {
@@ -86,6 +91,7 @@ export const MobileReceiptList = () => {
       
       <div className="space-y-4">
         <ExcelButton title="Receipts" disabled={!filteredReceipts.length} report={() => receiptReport(filteredReceipts, getCustomerName)} />
+        {visibility.checkbox}
         {/* Search */}
         <Card>
           <CardContent className="p-4">

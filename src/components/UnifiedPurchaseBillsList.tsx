@@ -1,3 +1,4 @@
+import type { PartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
 import { reportPages } from '@/lib/exports/reportPages';
@@ -33,12 +34,14 @@ interface UnifiedPurchaseBill {
 }
 
 interface UnifiedPurchaseBillsListProps {
+  suppliers: PartyVisibility;
   onEditPurchase: (purchase: Purchase, inwardEntry: InwardEntry | null, supplier: Supplier, item: Item) => void;
   onPrintPurchase: (purchase: Purchase, inwardEntry: InwardEntry | null, supplier: Supplier, item: Item) => void;
   onEditInwardEntry: (inwardEntry: InwardEntry, supplier: Supplier, item: Item) => void;
 }
 
 export const UnifiedPurchaseBillsList = ({
+  suppliers,
   onEditPurchase,
   onPrintPurchase,
   onEditInwardEntry
@@ -182,6 +185,7 @@ export const UnifiedPurchaseBillsList = ({
   };
 
   const filteredBills = bills.filter(bill => {
+    if (!suppliers.includes(bill.supplier)) return false;
     const matchesSearch = bill.bill_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
       bill.supplier_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (bill.item_name && bill.item_name.toLowerCase().includes(searchTerm.toLowerCase()));
@@ -272,6 +276,7 @@ export const UnifiedPurchaseBillsList = ({
           </Select>
         </div>
 
+        {suppliers.checkbox}
         <ExcelButton title="Purchase bills" disabled={!filteredBills.length} report={() => ({
           rows: filteredBills.map(b => ({ Type: getBillTypeLabel(b.type), 'Bill no': b.bill_no,
             'Entry date': excelDate(b.entry_date), 'Bill date': b.type === 'inward_entry' ? null : excelDate(b.date),
@@ -312,7 +317,7 @@ export const UnifiedPurchaseBillsList = ({
                     <TableCell>
                       {new Date(bill.date).toLocaleDateString('en-IN')}
                     </TableCell>
-                    <TableCell>{bill.supplier_name}</TableCell>
+                    <TableCell>{bill.supplier_name}{suppliers.suffix(bill.supplier)}</TableCell>
                     <TableCell>{bill.item_name || '-'}</TableCell>
                     <TableCell className="font-semibold">
                       {bill.type === 'inward_entry'

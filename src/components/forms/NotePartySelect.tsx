@@ -58,7 +58,7 @@ export function NotePartySelect({ value, onChange, editing = false, disabled = f
         </Select>
       </>}
       <Label htmlFor="note-party">{value.supplier ? supplier : customer} *</Label>
-      <PartySelect role={value.supplier ? 'supplier' : 'customer'} key={table} required disabled={disabled} value={value.account?.id ?? ''}
+      <PartySelect role={value.supplier ? 'supplier' : 'customer'} key={table} editingParty={editing ? value.account : undefined} required disabled={disabled} value={value.account?.id ?? ''}
         onValueChange={id => onChange({ supplier: value.supplier, account: accounts.find(a => a.id === id) })}>
         <SelectTrigger id="note-party"><SelectValue placeholder={english ? 'Select account' : 'கணக்கைத் தேர்ந்தெடுக்கவும்'} /></SelectTrigger>
         <SelectContent>

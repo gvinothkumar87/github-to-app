@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageLayout } from '@/components/PageLayout';
@@ -18,6 +19,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
 const Bills = () => {
+  const customers = usePartyVisibility('customer');
+  const suppliers = usePartyVisibility('supplier');
   const { language } = useLanguage();
   const navigate = useNavigate();
   
@@ -465,6 +468,8 @@ const Bills = () => {
       <div className="container mx-auto p-6 space-y-6">
         {/* Bills List */}
         <UnifiedBillsList
+          customers={customers}
+          suppliers={suppliers}
           key={refreshKey}
           onEditSale={handleEditSale}
           onPrintSale={handlePrintSale}

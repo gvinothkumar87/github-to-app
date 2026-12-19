@@ -1,3 +1,4 @@
+import { usePartyVisibility } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
 import { excelDate } from '@/lib/exports/reportExcel';
 import { reportPages } from '@/lib/exports/reportPages';
@@ -13,7 +14,7 @@ import type { QueryData } from '@supabase/supabase-js';
 
 const purchaseListQuery = () => supabase
   .from('purchases')
-  .select('id,bill_serial_no,inward_entry_id,purchase_date,mill,rate,quantity,total_amount,suppliers(name_english,name_tamil),items(name_english,name_tamil,unit)')
+  .select('id,bill_serial_no,inward_entry_id,purchase_date,mill,rate,quantity,total_amount,suppliers(name_english,name_tamil,is_active),items(name_english,name_tamil,unit)')
   .order('purchase_date', { ascending: false });
 
 const MobilePurchaseList: React.FC = () => {
@@ -21,7 +22,9 @@ const MobilePurchaseList: React.FC = () => {
   const { language, getDisplayName } = useLanguage();
   const { toast } = useToast();
   
-  const [purchases, setPurchases] = useState<QueryData<ReturnType<typeof purchaseListQuery>>>([]);
+  const visibility = usePartyVisibility('supplier');
+  const [allPurchases, setPurchases] = useState<QueryData<ReturnType<typeof purchaseListQuery>>>([]);
+  const purchases = allPurchases.filter(row => visibility.includes(row.suppliers));
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -47,6 +50,7 @@ const MobilePurchaseList: React.FC = () => {
   return (
     <MobileLayout title={language === 'english' ? 'Purchase List' : 'கொள்முதல் பட்டியல்'} showBackButton onBack={() => navigate('/purchases')}>
       <div className="space-y-4">
+        {visibility.checkbox}
         <ExcelButton title="Purchase list" disabled={loading || !purchases.length} report={() => ({
           rows: purchases.map(p => ({ Date: excelDate(p.purchase_date), 'Bill no': p.bill_serial_no,
             Supplier: p.suppliers && getDisplayName(p.suppliers), Item: p.items && getDisplayName(p.items),
@@ -75,7 +79,7 @@ const MobilePurchaseList: React.FC = () => {
                 <div className="space-y-2 text-sm">
                   <div>
                     <span className="font-medium">{language === 'english' ? 'Supplier: ' : 'சப்ளையர்: '}</span>
-                    {purchase.suppliers ? getDisplayName(purchase.suppliers) : '-'}
+                    {purchase.suppliers ? getDisplayName(purchase.suppliers) + visibility.suffix(purchase.suppliers) : '-'}
                   </div>
                   <div>
                     <span className="font-medium">{language === 'english' ? 'Item: ' : 'பொருள்: '}</span>

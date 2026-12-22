@@ -291,6 +291,10 @@ const MobileSalesLedgerOffline: React.FC = () => {
                         <div className="text-xs text-muted-foreground">
                           {sale.item_name_english} ({sale.item_code})
                         </div>
+                        <div className="text-xs font-medium break-all">Bill No. {sale.bill_serial_no?.trim() ?
+                          <button className="underline text-primary" onClick={() => navigate(`/credit-note?customer=${sale.customer_id}&sale=${sale.id}`)}>
+                            {sale.bill_serial_no}
+                          </button> : '—'}</div>
                         <div className="text-xs">Lorry No. {sale.lorry_no || '—'}</div>
                       </div>
                       <div className="text-right">

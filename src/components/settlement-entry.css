@@ -1,0 +1,169 @@
+/* Respond to the space left by the navigation sidebar, including on tablets. */
+.settlement-entry {
+  container-type: inline-size;
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  background: hsl(var(--card));
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.settlement-entry label, .settlement-entry small, .entry-hint, .adjust-head {
+  font-size: 13px;
+  line-height: 1.4;
+  color: hsl(var(--muted-foreground));
+}
+.settlement-entry :is(select,input:not([type=checkbox])) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  height: 36px;
+  font-size: 14px;
+  font-weight: 400;
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  padding: 0 8px;
+  text-overflow: ellipsis;
+}
+.settlement-entry :is(input,select,button):focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 1px;
+}
+.settlement-entry button { font-size: 14px; height: 36px; padding: 0 12px; gap: 5px; }
+.bill-select, .entry-meta, .entry-tds {
+  display: grid;
+  align-items: end;
+  gap: 10px;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.entry-meta { grid-template-columns: 1.3fr 160px 155px 1.5fr; }
+.entry-tds {
+  grid-template-columns: 90px 1fr auto 155px 1fr 1.2fr;
+  padding: 12px 0;
+}
+.bill-strip, .entry-tools, .entry-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+.bill-strip {
+  border-bottom: 1px solid hsl(var(--border));
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  color: hsl(var(--muted-foreground));
+}
+.bill-strip strong { color: hsl(var(--foreground)); }
+.entry-tools { margin: 14px 0 8px; gap: 6px; }
+.entry-tools h3 { font-weight: 600; font-size: 16px; margin-right: auto; }
+.entry-tools button { height: 32px; color: hsl(var(--primary)); }
+.entry-tools button[aria-pressed="true"] {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.statement-fields { display: grid; gap: 10px; margin-bottom: 12px; }
+.statement-amounts, .tds-options .entry-tds:not(:has(button)) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.statement-amounts label { display: flex; flex-direction: column; }
+.statement-amounts label span { flex: 1; }
+.statement-amounts input[aria-invalid=true] { outline: 1px solid #b91c1c; }
+.statement-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  padding: 10px;
+  border-radius: 6px;
+  background: hsl(var(--muted));
+}
+.tds-options { margin: 10px 0; }
+.tds-options summary { color: hsl(var(--primary)); cursor: pointer; }
+@container (max-width: 760px) {
+  .statement-amounts, .tds-options .entry-tds:not(:has(button)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.adjustments { border: 1px solid hsl(var(--border)); border-radius: 8px; }
+.adjust-row {
+  display: grid;
+  grid-template-columns: minmax(145px,1.4fr) minmax(116px,1fr) minmax(106px,1fr) minmax(110px,1fr) minmax(140px,1.5fr) minmax(100px,auto) 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-top: 1px solid hsl(var(--border));
+}
+.adjust-row > strong { text-align: right; overflow-wrap: anywhere; }
+.adjust-head {
+  background: hsl(var(--muted));
+  border: none;
+  border-radius: 8px 8px 0 0;
+  font-weight: 600;
+}
+.adjust-row label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.settlement-entry .adjust-row label > :last-child { margin-top: 0; }
+.entry-pair { display: flex; min-width: 0; gap: 4px; }
+.entry-pair > * { flex: 1; min-width: 0; }
+@container (min-width: 840px) {
+  .adjustments:has([aria-label="Bag count"]) .adjust-row {
+    grid-template-columns: minmax(145px,1.4fr) minmax(106px,1fr) minmax(156px,1fr) minmax(100px,1fr) minmax(130px,1.5fr) minmax(100px,1fr) 32px;
+  }
+}
+.settlement-entry .entry-delete {
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: hsl(var(--muted-foreground));
+  border-radius: 6px;
+}
+.entry-delete:hover { background: #fff1f2; color: #be123c; }
+.entry-hint { margin: 7px 0; }
+.entry-totals {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid hsl(var(--border));
+}
+.entry-totals span { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.entry-totals strong { display: block; font-size: 15px; color: hsl(var(--foreground)); overflow-wrap: anywhere; }
+.entry-totals input { vertical-align: middle; }
+.entry-footer { background: hsl(var(--primary) / .06); padding: 10px 14px; border-radius: 7px; }
+.entry-footer strong { color: hsl(var(--primary)); font-size: 21px; margin-left: 12px; }
+.entry-footer button { margin-left: auto; }
+@container (max-width: 940px) {
+  .entry-tds { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .entry-totals { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .entry-meta { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (max-width: 839px) {
+  .adjust-head { display: none; }
+  .adjust-row { grid-template-columns: repeat(2,minmax(0,1fr)) 36px; gap: 6px; padding: 10px 8px; }
+  .adjust-row:nth-child(2) { border-top: 0; }
+  .adjust-row .entry-delete { grid-area: 1 / 3; }
+  .adjust-row .entry-pair:first-of-type { grid-area: 2 / 1; }
+  .adjust-row > label:nth-child(4) { grid-area: 2 / 2 / 3 / 4; }
+  .adjust-row > strong { grid-area: 3 / 2 / 4 / 4; }
+  .entry-memo:has(select) { grid-column: 1 / -1; grid-row: 4; }
+  .adjust-row > label:nth-child(4) > span { position: static; clip-path: none; }
+  .adjust-row { align-items: end; }
+  .adjust-row > strong { align-self: center; }
+}
+@container (max-width: 550px) {
+  .adjust-row:has([aria-label="Bag count"]) .entry-pair:first-of-type { grid-area: 2 / 1 / 3 / -1; }
+  .adjust-row:has([aria-label="Bag count"]) > label:nth-child(4) { grid-area: 3 / 1; }
+  .adjust-row:has([aria-label="Bag count"]) .entry-memo { grid-area: 4 / 1 / 5 / -1; }
+  .bill-select { grid-template-columns: minmax(0,1fr); }
+  .bill-strip { gap: 5px 12px; font-size: 13px; }
+  .bill-strip .ml-auto { margin-left: 0; }
+  .entry-tds,.entry-totals { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .entry-tds button { grid-column: 1 / -1; }
+  .entry-footer { display: grid; gap: 4px; }
+  .entry-footer strong { display: block; margin: 0; }
+  .entry-footer button { width: 100%; margin-top: 6px; }
+  .entry-tools h3 { width: 100%; }
+}

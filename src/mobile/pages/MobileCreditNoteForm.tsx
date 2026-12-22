@@ -17,6 +17,8 @@ import { useLocations } from '@/hooks/useLocations';
 import { useNoteNumber } from '@/hooks/useNoteNumber';
 import { validateBillSequence } from '@/utils/billValidation';
 
+import { SettlementTabs } from '@/components/SettlementTabs';
+
 export const MobileCreditNoteForm = () => {
   const navigate = useNavigate();
   const { language, getDisplayName } = useLanguage();
@@ -124,6 +126,7 @@ export const MobileCreditNoteForm = () => {
     <MobileLayout
       title={language === 'english' ? 'Create Credit Note' : 'கிரெடிட் நோட் உருவாக்கவும்'}
     >
+      <SettlementTabs>
       <div className="space-y-4">
         <Card>
           <CardHeader>
@@ -294,6 +297,7 @@ export const MobileCreditNoteForm = () => {
           </CardContent>
         </Card>
       </div>
+      </SettlementTabs>
     </MobileLayout>
   );
 };

@@ -1,4 +1,5 @@
 export interface PrintableNote {
+  settlement_base?: number | null; settlement_igst?: boolean | null;
   supplier_id?: string | null;
   note_no: string; note_date: string; amount: number; gst_percentage?: number;
   reason: string; reference_bill_no?: string | null; irn?: string | null;
@@ -22,8 +23,9 @@ export function splitNoteTotal(amount: number, rate: number) {
 
 export function noteTax(data: NotePrintData) {
   const rate = data.note.gst_percentage ?? 18;
-  const { taxable, included: tax } = splitNoteTotal(data.note.amount, rate);
-  const interstate = (data.customer.place_of_supply || data.customer.state_code || data.customer.gstin?.slice(0, 2)) !== (data.company.state_code || data.company.gstin?.slice(0, 2));
+  const taxable = data.note.settlement_base ?? splitNoteTotal(data.note.amount, rate).taxable;
+  const tax = Math.round((data.note.amount - taxable) * 100) / 100;
+  const interstate = data.note.settlement_igst ?? ((data.customer.place_of_supply || data.customer.state_code || data.customer.gstin?.slice(0, 2)) !== (data.company.state_code || data.company.gstin?.slice(0, 2)));
   // Round each half-rate identically; allocating a residual paisa to SGST
   // makes the IRP reject the note with error 2227.
   const cgst = interstate ? 0 : Math.round(taxable * rate / 200 * 100) / 100;

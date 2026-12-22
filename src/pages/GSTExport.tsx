@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { exportGSTExcel, calculateGSTSummary } from '@/lib/exports/gstExcel';
+import { exportGSTExcel, calculateGSTSummary, noteAmounts } from '@/lib/exports/gstExcel';
 import { format } from 'date-fns';
 import { useLocations } from '@/hooks/useLocations';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -28,7 +28,7 @@ interface SaleRecord {
   amount: number;
   gst_percentage: number;
   cgst: number;
-  sgst: number;
+  sgst: number; igst?: number;
   final_total: number;
   type: 'Sale' | 'Debit Note' | 'Credit Note';
 }
@@ -47,7 +47,7 @@ const GSTExport = () => {
   const [gstSummary, setGstSummary] = useState<{
     totalTaxableAmount: number;
     totalCGST: number;
-    totalSGST: number;
+    totalSGST: number; totalIGST: number;
     grandTotal: number;
     recordCount: number;
   } | null>(null);
@@ -195,13 +195,7 @@ const GSTExport = () => {
         const customer = customersRes.data?.find((c) => c.id === note.customer_id);
         const item = itemsRes.data?.find((i) => i.id === note.item_id);
         
-        const gstPercentage = Number(note.gst_percentage) || Number(item?.gst_percentage) || 0;
-        const finalTotal = Number(note.amount) || 0;
-        
-        const amount = finalTotal / (1 + gstPercentage / 100);
-        const gstAmount = finalTotal - amount;
-        const cgst = gstAmount / 2;
-        const sgst = gstAmount / 2;
+        const { gstPercentage, finalTotal, amount, cgst, sgst, igst } = noteAmounts(note, item?.gst_percentage);
 
         records.push({
           id: note.id,
@@ -219,6 +213,7 @@ const GSTExport = () => {
           gst_percentage: gstPercentage,
           cgst,
           sgst,
+          igst,
           final_total: finalTotal,
           type: 'Debit Note'
         });
@@ -229,13 +224,7 @@ const GSTExport = () => {
         const customer = customersRes.data?.find((c) => c.id === note.customer_id);
         const item = itemsRes.data?.find((i) => i.id === note.item_id);
         
-        const gstPercentage = Number(note.gst_percentage) || Number(item?.gst_percentage) || 0;
-        const finalTotal = Number(note.amount) || 0;
-        
-        const amount = finalTotal / (1 + gstPercentage / 100);
-        const gstAmount = finalTotal - amount;
-        const cgst = gstAmount / 2;
-        const sgst = gstAmount / 2;
+        const { gstPercentage, finalTotal, amount, cgst, sgst, igst } = noteAmounts(note, item?.gst_percentage);
 
         records.push({
           id: note.id,
@@ -252,7 +241,7 @@ const GSTExport = () => {
           amount: -amount,
           gst_percentage: gstPercentage,
           cgst: -cgst,
-          sgst: -sgst,
+          sgst: -sgst, igst: -igst,
           final_total: -finalTotal,
           type: 'Credit Note'
         });
@@ -439,6 +428,10 @@ const GSTExport = () => {
                   <p className="text-2xl font-bold">₹{gstSummary.totalSGST.toFixed(2)}</p>
                 </div>
                 <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">IGST</p>
+                  <p className="text-2xl font-bold">₹{gstSummary.totalIGST.toFixed(2)}</p>
+                </div>
+                <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">Grand Total</p>
                   <p className="text-2xl font-bold text-primary">₹{gstSummary.grandTotal.toFixed(2)}</p>
                 </div>
@@ -490,6 +483,7 @@ const GSTExport = () => {
                       <TableHead className="text-right">GST%</TableHead>
                       <TableHead className="text-right">CGST</TableHead>
                       <TableHead className="text-right">SGST</TableHead>
+                      <TableHead className="text-right">IGST</TableHead>
                       <TableHead className="text-right">Final Total</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -520,6 +514,7 @@ const GSTExport = () => {
                         <TableCell className="text-right">{record.gst_percentage}%</TableCell>
                         <TableCell className="text-right">₹{record.cgst.toFixed(2)}</TableCell>
                         <TableCell className="text-right">₹{record.sgst.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">₹{(record.igst ?? 0).toFixed(2)}</TableCell>
                         <TableCell className="text-right font-semibold">₹{record.final_total.toFixed(2)}</TableCell>
                       </TableRow>
                     ))}

@@ -297,6 +297,16 @@ export const UnifiedBillsList = ({
       const saleData = bill.data as Sale & { _allSales?: Sale[] };
       const ids = bill.type === 'sale' && saleData._allSales?.length
         ? saleData._allSales.map(sale => sale.id) : [bill.id];
+      // Check before calling the external IRN / e-way cancellation service.
+      if (bill.type === 'sale' || bill.type === 'credit_note' || bill.type === 'debit_note') {
+        const query = supabase.from('sales_settlements').select('id').is('reversed_at', null);
+        const linked = await (bill.type === 'sale'
+          ? query.overlaps('sale_ids', ids) : query.in('note_id', ids)).limit(1);
+        if (linked.error && !['42P01', 'PGRST205'].includes(linked.error.code)) {
+          throw new Error(linked.error.message);
+        }
+        if (linked.data?.length) throw new Error('Reverse the linked sales settlement first.');
+      }
       await cancelBill(bill.type, ids, cancelReason);
       setCancellingBill(null);
       setCancelReason('');

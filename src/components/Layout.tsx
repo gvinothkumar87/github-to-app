@@ -104,7 +104,7 @@ const AppSidebar = ({ activeTab, onTabChange }: { activeTab: string; onTabChange
     },
     {
       id: 'credit-note',
-      label: language === 'english' ? 'Credit Note' : 'கிரெடிட் குறிப்பு',
+      label: language === 'english' ? 'Credit Note & Settlement' : 'கிரெடிட் குறிப்பு & தீர்வு',
       icon: Minus,
       adminOnly: true,
       isNavigation: true,

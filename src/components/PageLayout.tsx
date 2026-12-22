@@ -69,7 +69,7 @@ const NavigationSidebar = () => {
     },
     {
       id: 'credit-note',
-      label: language === 'english' ? 'Credit Note' : 'கிரெடிட் குறிப்பு',
+      label: language === 'english' ? 'Credit Note & Settlement' : 'கிரெடிட் குறிப்பு & தீர்வு',
       path: '/credit-note',
       icon: Minus,
       adminOnly: true

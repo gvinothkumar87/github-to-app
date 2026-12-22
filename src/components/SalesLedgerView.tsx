@@ -1,5 +1,6 @@
 import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { ExcelButton } from '@/components/ExcelButton';
+import { Link } from 'react-router-dom';
 import { excelDate } from '@/lib/exports/reportExcel';
 import { reportPages } from '@/lib/exports/reportPages';
 import React, { useState, useEffect } from 'react';
@@ -281,6 +282,7 @@ export const SalesLedgerView: React.FC = () => {
                 <TableRow>
                   <TableHead>{language === 'english' ? 'Entry Date' : 'என்ட்ரி தேதி'}</TableHead>
                   <TableHead>{language === 'english' ? 'Bill Date' : 'பில் தேதி'}</TableHead>
+                  <TableHead className="whitespace-nowrap">{language === 'english' ? 'Bill No.' : 'பில் எண்'}</TableHead>
                   <TableHead>{language === 'english' ? 'Customer' : 'வாடிக்கையாளர்'}</TableHead>
                   <TableHead className="whitespace-nowrap">{language === 'english' ? 'Lorry No.' : 'லாரி எண்'}</TableHead>
                   <TableHead>{language === 'english' ? 'Item' : 'பொருள்'}</TableHead>
@@ -296,13 +298,13 @@ export const SalesLedgerView: React.FC = () => {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={12} className="text-center py-8">
+                    <TableCell colSpan={13} className="text-center py-8">
                       {language === 'english' ? 'Loading...' : 'ஏற்றுகிறது...'}
                     </TableCell>
                   </TableRow>
                 ) : salesData.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={12} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={13} className="text-center py-8 text-muted-foreground">
                       {language === 'english' ? 'No sales data found' : 'விற்பனை தரவு கிடைக்கவில்லை'}
                     </TableCell>
                   </TableRow>
@@ -314,6 +316,10 @@ export const SalesLedgerView: React.FC = () => {
                       </TableCell>
                       <TableCell>
                         {format(new Date(sale.sale_date), 'dd/MM/yyyy')}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap font-medium">
+                        {sale.bill_serial_no?.trim() ? <Link className="text-primary underline underline-offset-4" title="Sales settlement"
+                          to={`/credit-note?customer=${sale.customer_id}&sale=${sale.id}`}>{sale.bill_serial_no}</Link> : '—'}
                       </TableCell>
                       <TableCell>
                         <div>

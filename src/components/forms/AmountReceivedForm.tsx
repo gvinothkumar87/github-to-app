@@ -1,3 +1,4 @@
+import { customerOutstanding } from '@/services/customerOutstanding';
 import { reportPages } from '@/lib/exports/reportPages';
 import { PartySelect, PartyOption } from '@/components/PartySelect';
 import { useState, useEffect, useRef } from 'react';
@@ -78,32 +79,7 @@ export const AmountReceivedForm = ({ onSuccess, onCancel }: AmountReceivedFormPr
 
     setBalanceLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('customer_ledger')
-        .select('reference_id, transaction_type, debit_amount, credit_amount')
-        .eq('customer_id', customerId)
-        .order('created_at', { ascending: true });
-
-      if (error) {
-        console.error('Error fetching customer balance:', error);
-        setCustomerBalance(0);
-        return;
-      }
-
-      // Calculate running balance with deduplication by reference_id
-      let balance = 0;
-      const seenKeys = new Set<string>();
-
-      data?.forEach(entry => {
-        if (entry.reference_id && entry.transaction_type) {
-          const key = `${entry.transaction_type}_${entry.reference_id}`;
-          if (seenKeys.has(key)) return;
-          seenKeys.add(key);
-        }
-        balance += (entry.debit_amount || 0) - (entry.credit_amount || 0);
-      });
-
-      setCustomerBalance(balance);
+      setCustomerBalance(await customerOutstanding(customerId));
     } catch (error) {
       console.error('Error calculating customer balance:', error);
       setCustomerBalance(0);

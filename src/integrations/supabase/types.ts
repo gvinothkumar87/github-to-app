@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      sales_settlements: {
+        Row: import('@/lib/settlement').Settlement
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       customer_supplier_links: {
         Row: { customer_id: string; supplier_id: string; linked_at: string; linked_by: string }
         Insert: { customer_id: string; supplier_id: string }
@@ -803,6 +809,8 @@ export type Database = {
       }
       credit_notes: {
         Row: {
+          settlement_base: number | null
+          settlement_igst: boolean | null
           signed_qrcode: string | null
           signed_invoice: string | null
 
@@ -1117,6 +1125,8 @@ export type Database = {
       }
       debit_notes: {
         Row: {
+          settlement_base: number | null
+          settlement_igst: boolean | null
           signed_qrcode: string | null
           signed_invoice: string | null
 
@@ -7141,6 +7151,8 @@ export type Database = {
       }
     }
     Functions: {
+      post_sales_settlement: { Args: { p: Json }; Returns: string }
+      review_sales_settlement: { Args: { p_id:string; p_action:string; p_remark:string; p_version:number }; Returns: undefined }
       save_dual_party: {
         Args: { p_role: string; p_id: string | null; p_details: Json; p_other_id: string | null }
         Returns: string

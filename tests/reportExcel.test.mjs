@@ -17,6 +17,29 @@ const excel = moduleFor('reportExcel', {xlsx: XLSX});
 const {reportPages} = moduleFor('reportPages');
 const reopen = book => XLSX.read(XLSX.write(book,{type:'buffer',bookType:'xlsx'}),{type:'buffer',cellDates:true});
 
+test('GST summary and workbook add settlement debit notes and subtract credit notes', async () => {
+  let book;
+  const gst = moduleFor('gstExcel', {
+    xlsx: XLSX, 'date-fns': await import('date-fns'),
+    './reportExcel': {saveWorkbook: async value => { book = reopen(value); }},
+  });
+  const options = {
+    sales: [], customers: [], items: [], startDate: '2026-11-01', endDate: '2026-11-30',
+    debitNotes: [{note_no:'DN1', note_date:'2026-11-05', amount:5250, settlement_base:5000, settlement_igst:true, gst_percentage:5}],
+    creditNotes: [{note_no:'CN1', note_date:'2026-11-06', amount:0.22, settlement_base:0.20, settlement_igst:false, gst_percentage:5}],
+  };
+  const totals = gst.calculateGSTSummary(options);
+  assert.equal(totals.totalIGST, 250);
+  assert.equal(totals.grandTotal, 5249.78);
+  await gst.exportGSTExcel(options);
+  const [debit, credit] = XLSX.utils.sheet_to_json(book.Sheets['GST Report']);
+  assert.equal(debit.IGST,'250.00');
+  assert.equal(debit.CGST,'0.00');
+  assert.equal(debit['FINAL TOTAL'],'5250.00');
+  assert.equal(credit.CGST,'-0.01');
+  assert.equal(credit.AMOUNT,'-0.20');
+});
+
 test('workbook round trip retains dates, text, numbers, filters and formula-like labels as text', () => {
   const book = reopen(excel.reportWorkbook('Sales ledger', {rows: [
     {Date:excel.excelDate('2026-10-15'), Bill:'000135', Customer:'தமிழ்', Amount:562250.75, Remarks:'=1+1'},

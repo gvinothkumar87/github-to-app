@@ -359,6 +359,7 @@ const MobileCustomerLedgerOffline: React.FC = () => {
                               }`}>
                                 {entry.transaction_type === 'sale' ? 'Sale' : 
                                  entry.transaction_type === 'receipt' ? 'Receipt' :
+                                 entry.transaction_type === 'settlement' ? 'Settlement' :
                                  entry.transaction_type === 'debit_note' ? 'Debit Note' : 'Credit Note'}
                               </span>
                               <span className="text-xs text-muted-foreground">

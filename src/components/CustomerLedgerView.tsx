@@ -479,7 +479,8 @@ export const CustomerLedgerView = () => {
                             ? 'bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-400'
                             : 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400'
                         }`}>
-                          {entry.transaction_type === 'purchase' ? (language === 'english' ? 'Purchase' : 'கொள்முதல்')
+                          {entry.transaction_type === 'settlement' ? (language === 'english' ? 'Settlement' : 'தீர்வு')
+                            : entry.transaction_type === 'purchase' ? (language === 'english' ? 'Purchase' : 'கொள்முதல்')
                             : entry.transaction_type === 'payment' ? (language === 'english' ? 'Payment' : 'பணம் செலுத்தியது')
                             : entry.transaction_type === 'sale'
                             ? (language === 'english' ? 'Sale' : 'விற்பனை')

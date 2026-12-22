@@ -15,7 +15,9 @@ interface Sale {
   bags?: number;
 }
 
-interface DebitNote {
+interface ReportNote {
+  settlement_base?: number | null;
+  settlement_igst?: boolean | null;
   id: string;
   note_no: string;
   note_date: string;
@@ -26,15 +28,13 @@ interface DebitNote {
   reason: string;
 }
 
-interface CreditNote {
-  id: string;
-  note_no: string;
-  note_date: string;
-  customer_id: string;
-  item_id: string;
-  amount: number;
-  gst_percentage?: number;
-  reason: string;
+export function noteAmounts(note: Pick<ReportNote, 'settlement_base' | 'settlement_igst' | 'amount' | 'gst_percentage'>, itemRate?: number) {
+  const gstPercentage = note.gst_percentage ?? (Number(itemRate) || 0);
+  const finalTotal = Number(note.amount) || 0;
+  const amount = note.settlement_base ?? finalTotal / (1 + gstPercentage / 100);
+  const gst = finalTotal - amount;
+  const cgst = note.settlement_igst ? 0 : gst / 2;
+  return { gstPercentage, finalTotal, amount, cgst, sgst: cgst, igst: note.settlement_igst ? gst : 0 };
 }
 
 interface Customer {
@@ -53,8 +53,8 @@ interface Item {
 
 export interface GSTExcelOptions {
   sales: Sale[];
-  debitNotes?: DebitNote[];
-  creditNotes?: CreditNote[];
+  debitNotes?: ReportNote[];
+  creditNotes?: ReportNote[];
   customers: Customer[];
   items: Item[];
   startDate: string;
@@ -65,7 +65,7 @@ export interface GSTExcelOptions {
 export interface GSTSummary {
   totalTaxableAmount: number;
   totalCGST: number;
-  totalSGST: number;
+  totalSGST: number; totalIGST: number;
   grandTotal: number;
   recordCount: number;
 }
@@ -105,6 +105,7 @@ export const calculateGSTSummary = (options: GSTExcelOptions): GSTSummary => {
   let totalTaxableAmount = 0;
   let totalCGST = 0;
   let totalSGST = 0;
+  let totalIGST = 0;
   let grandTotal = 0;
 
   // Add sales
@@ -128,41 +129,31 @@ export const calculateGSTSummary = (options: GSTExcelOptions): GSTSummary => {
   // Add debit notes
   filteredDebitNotes.forEach((note) => {
     const item = items.find((i) => i.id === note.item_id);
-    const gstPercentage = Number(note.gst_percentage) || Number(item?.gst_percentage) || 0;
-    const finalTotal = Number(note.amount) || 0;
-    
-    const amount = finalTotal / (1 + gstPercentage / 100);
-    const gstAmount = finalTotal - amount;
-    const cgst = gstAmount / 2;
-    const sgst = gstAmount / 2;
+    const { finalTotal, amount, cgst, sgst, igst } = noteAmounts(note, item?.gst_percentage);
 
     totalTaxableAmount += amount;
     totalCGST += cgst;
     totalSGST += sgst;
+    totalIGST += igst;
     grandTotal += finalTotal;
   });
 
   // Subtract credit notes
   filteredCreditNotes.forEach((note) => {
     const item = items.find((i) => i.id === note.item_id);
-    const gstPercentage = Number(note.gst_percentage) || Number(item?.gst_percentage) || 0;
-    const finalTotal = Number(note.amount) || 0;
-    
-    const amount = finalTotal / (1 + gstPercentage / 100);
-    const gstAmount = finalTotal - amount;
-    const cgst = gstAmount / 2;
-    const sgst = gstAmount / 2;
+    const { finalTotal, amount, cgst, sgst, igst } = noteAmounts(note, item?.gst_percentage);
 
     totalTaxableAmount -= amount;
     totalCGST -= cgst;
     totalSGST -= sgst;
+    totalIGST -= igst;
     grandTotal -= finalTotal;
   });
 
   return {
     totalTaxableAmount,
     totalCGST,
-    totalSGST,
+    totalSGST, totalIGST,
     grandTotal,
     recordCount: filteredSales.length + filteredDebitNotes.length + filteredCreditNotes.length
   };
@@ -225,7 +216,7 @@ export const exportGSTExcel = async (options: GSTExcelOptions): Promise<{ succes
     amount: number;
     gstPercentage: number;
     cgst: number;
-    sgst: number;
+    sgst: number; igst?: number;
     finalTotal: number;
   }
 
@@ -274,13 +265,7 @@ export const exportGSTExcel = async (options: GSTExcelOptions): Promise<{ succes
     const customer = customers.find((c) => c.id === note.customer_id);
     const item = items.find((i) => i.id === note.item_id);
     
-    const gstPercentage = Number(note.gst_percentage) || Number(item?.gst_percentage) || 0;
-    const finalTotal = Number(note.amount) || 0;
-    
-    const amount = finalTotal / (1 + gstPercentage / 100);
-    const gstAmount = finalTotal - amount;
-    const cgst = gstAmount / 2;
-    const sgst = gstAmount / 2;
+    const { gstPercentage, finalTotal, amount, cgst, sgst, igst } = noteAmounts(note, item?.gst_percentage);
 
     combined.push({
       date: new Date(note.note_date),
@@ -299,6 +284,7 @@ export const exportGSTExcel = async (options: GSTExcelOptions): Promise<{ succes
       gstPercentage,
       cgst,
       sgst,
+      igst,
       finalTotal
     });
   });
@@ -308,13 +294,7 @@ export const exportGSTExcel = async (options: GSTExcelOptions): Promise<{ succes
     const customer = customers.find((c) => c.id === note.customer_id);
     const item = items.find((i) => i.id === note.item_id);
     
-    const gstPercentage = Number(note.gst_percentage) || Number(item?.gst_percentage) || 0;
-    const finalTotal = Number(note.amount) || 0;
-    
-    const amount = finalTotal / (1 + gstPercentage / 100);
-    const gstAmount = finalTotal - amount;
-    const cgst = gstAmount / 2;
-    const sgst = gstAmount / 2;
+    const { gstPercentage, finalTotal, amount, cgst, sgst, igst } = noteAmounts(note, item?.gst_percentage);
 
     combined.push({
       date: new Date(note.note_date),
@@ -332,7 +312,7 @@ export const exportGSTExcel = async (options: GSTExcelOptions): Promise<{ succes
       amount: -amount,
       gstPercentage,
       cgst: -cgst,
-      sgst: -sgst,
+      sgst: -sgst, igst: -igst,
       finalTotal: -finalTotal
     });
   });
@@ -359,6 +339,7 @@ export const exportGSTExcel = async (options: GSTExcelOptions): Promise<{ succes
       'GST%': rec.gstPercentage,
       'CGST': rec.cgst.toFixed(2),
       'SGST': rec.sgst.toFixed(2),
+      'IGST': (rec.igst ?? 0).toFixed(2),
       'DISCOUNT': '',
       'ADD AMOUNT': '',
       'FINAL TOTAL': rec.finalTotal.toFixed(2)
@@ -388,6 +369,7 @@ export const exportGSTExcel = async (options: GSTExcelOptions): Promise<{ succes
     { wch: 8 },  // GST%
     { wch: 12 }, // CGST
     { wch: 12 }, // SGST
+    { wch: 12 }, // IGST
     { wch: 10 }, // DISCOUNT
     { wch: 12 }, // ADD AMOUNT
     { wch: 12 }  // TOTAL

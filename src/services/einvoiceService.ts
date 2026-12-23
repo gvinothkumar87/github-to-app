@@ -322,12 +322,34 @@ interface TokenCache {
 const EWAY_DETAILS_CACHE_MS = 5 * 60 * 1000;
 const EWAY_AUTH_CAPABILITY_STORAGE_PREFIX = 'taxpro_eway_auth_capability_v1';
 const SERVER_MANAGED_CREDENTIAL = 'SERVER_MANAGED';
+
+// The new number formats are available on TaxPro Portal 2 in sandbox.
+// Keep production routing unchanged. A sandbox build can explicitly select
+// Portal 1 with VITE_TAXPRO_SANDBOX_PORTAL=1 for legacy sandbox regression tests.
+const taxproSandboxPortal = (): '1' | '2' =>
+  import.meta.env.VITE_TAXPRO_SANDBOX_PORTAL === '1' ? '1' : '2';
+
+const taxproEnvironmentCacheSuffix = (sandbox: boolean): string =>
+  sandbox ? `sandbox-irp${taxproSandboxPortal()}` : 'prod';
+
+// NIC's numeric request fields use exact integers. Reject malformed IDs rather
+// than silently truncating them with parseInt/parseFloat. Stored IDs stay text.
+export const toEWayBillApiNumber = (value: string | number, consolidated = false): number => {
+  const text = String(value);
+  const format = consolidated ? /^(?:[1-9]\d{9}|[1-9]\d{10})$/ : /^(?:[1-9]\d{11}|[1-9]\d{13})$/;
+  const numeric = Number(text);
+  if (!format.test(text) || !Number.isSafeInteger(numeric) || String(numeric) !== text) {
+    throw new Error(consolidated ? 'Invalid consolidated E-Way Bill number (expected 10 or 11 digits).' : 'Invalid E-Way Bill number (expected 12 or 14 digits).');
+  }
+  return numeric;
+};
+
 const ewayDetailsCache = new Map<string, { value: any; expiry: number }>();
 const ewayDetailsInFlight = new Map<string, Promise<any>>();
 const ewayAuthUnavailable = new Set<string>();
 
 const ewayAccountKey = (settings: CompanySetting) =>
-  `${settings.gstin || ''}:${(settings.einvoice_sandbox ?? true) ? 'sandbox' : 'prod'}`;
+  `${settings.gstin || ''}:${taxproEnvironmentCacheSuffix(settings.einvoice_sandbox ?? true)}`;
 
 const simpleFingerprint = (value: string) => {
   let hash = 2166136261;
@@ -340,7 +362,7 @@ const simpleFingerprint = (value: string) => {
 
 const ewayCredentialFingerprint = (settings: CompanySetting) => simpleFingerprint([
   settings.gstin || '',
-  (settings.einvoice_sandbox ?? true) ? 'sandbox' : 'prod'
+  taxproEnvironmentCacheSuffix(settings.einvoice_sandbox ?? true)
 ].join('|'));
 
 const ewayCapabilityStorageKey = (settings: CompanySetting) =>
@@ -418,6 +440,24 @@ export const buildEInvoiceShipDetails = (customer: Customer, shipToAddress?: Cus
 };
 
 export const einvoiceService = {
+  clearTaxProCredentialCache(gstin: string, sandbox: boolean): void {
+    const suffixes = sandbox ? ['sandbox', 'sandbox-irp1', 'sandbox-irp2'] : ['prod'];
+    for (const suffix of suffixes) {
+      sessionStorage.removeItem(`einvoice_token_${gstin}_${suffix}`);
+      sessionStorage.removeItem(`ewaybill_token_${gstin}_${suffix}`);
+    }
+    if (typeof localStorage !== 'undefined') {
+      for (const suffix of suffixes) {
+        localStorage.removeItem(`${EWAY_AUTH_CAPABILITY_STORAGE_PREFIX}:${gstin}:${suffix}`);
+      }
+    }
+    for (const key of ewayAuthUnavailable) {
+      if (suffixes.some(suffix => key.startsWith(`${gstin}:${suffix}:`))) ewayAuthUnavailable.delete(key);
+    }
+    for (const key of ewayDetailsCache.keys()) {
+      if (suffixes.some(suffix => key.startsWith(`${gstin}:${suffix}:`))) ewayDetailsCache.delete(key);
+    }
+  },
   clearDedicatedEWayBillAuthFallback(settings: CompanySetting): void {
     clearEWayAuthUnavailable(settings);
   },
@@ -478,6 +518,13 @@ export const einvoiceService = {
         queryParams[key] = val;
       }
     });
+
+    // TaxPro accepts IRPUrl in the query string. The shared proxy already
+    // forwards arbitrary query parameters. Never change the production host
+    // or production portal as a side effect of this sandbox rollout.
+    if (sandbox && serviceType !== 'print') {
+      queryParams.IRPUrl = taxproSandboxPortal();
+    }
 
     // Clean headers to remove plain-text secrets
     const cleanHeaders: Record<string, string> = {};
@@ -561,7 +608,7 @@ export const einvoiceService = {
       throw new Error('GSTIN is required for E-Invoice authentication.');
     }
 
-    const cacheKey = `einvoice_token_${gstin}_${sandbox ? 'sandbox' : 'prod'}`;
+    const cacheKey = `einvoice_token_${gstin}_${taxproEnvironmentCacheSuffix(sandbox)}`;
     if (forceRefresh) {
       sessionStorage.removeItem(cacheKey);
     } else {
@@ -633,7 +680,7 @@ export const einvoiceService = {
       throw new Error('GSTIN is required for E-Way Bill authentication.');
     }
 
-    const cacheKey = `ewaybill_token_${gstin}_${sandbox ? 'sandbox' : 'prod'}`;
+    const cacheKey = `ewaybill_token_${gstin}_${taxproEnvironmentCacheSuffix(sandbox)}`;
     if (forceRefresh) {
       sessionStorage.removeItem(cacheKey);
     } else {
@@ -1131,12 +1178,8 @@ export const einvoiceService = {
             console.error('Failed to fetch existing E-Invoice details:', fetchErr);
           }
 
-          if (!ewayBillNo && sandbox) {
-            console.warn('Sandbox mode fallback: Generating mock E-Way Bill details...');
-            ewayBillNo = '88' + Math.floor(1000000000 + Math.random() * 9000000000).toString();
-            ewayBillDate = new Date().toISOString().replace('T', ' ').substring(0, 19);
-          }
-
+          // Never invent a successful EWB, even in sandbox. A duplicate
+          // response without retrievable details requires reconciliation.
           if (ewayBillNo) {
             const { error } = await supabase
               .from('sales')
@@ -1985,7 +2028,7 @@ export const einvoiceService = {
       const sandbox = companySettings.einvoice_sandbox ?? true;
 
       const payload = {
-        ewbNo: parseInt(sale.eway_bill_no, 10),
+        ewbNo: toEWayBillApiNumber(sale.eway_bill_no),
         cancelRsnCode: reasonCode, // E-Way Bill portal expects number reason code
         cancelRmrk: remark || 'Cancelled'
       };
@@ -2014,7 +2057,7 @@ export const einvoiceService = {
         if (!sale.irn) {
           throw new Error('IRN is required for IRN-linked E-Way Bill cancellation fallback.');
         }
-        const ewbNo = parseInt(sale.eway_bill_no!, 10);
+        const ewbNo = toEWayBillApiNumber(sale.eway_bill_no!);
         const pathAndQuery = `/eiewb/dec/v1.03/ewaybill/cancel?aspid=${encodeURIComponent(aspid)}&password=${encodeURIComponent(password)}&Gstin=${encodeURIComponent(gstin)}&User_name=${encodeURIComponent(username)}&AuthToken=${encodeURIComponent(tokenVal)}`;
         return this.executeRequest(sandbox, pathAndQuery, {
           method: 'POST',
@@ -2191,7 +2234,7 @@ export const einvoiceService = {
       : fromState;
 
     const payload = {
-      ewbNo: parseInt(sale.eway_bill_no, 10),
+      ewbNo: toEWayBillApiNumber(sale.eway_bill_no),
       vehicleNo: vehicleNo.replace(/\s+/g, '').toUpperCase(),
       fromPlace: fromPlace,
       fromState: resolvedFromState,
@@ -2347,7 +2390,7 @@ export const einvoiceService = {
     const isInTransit = inStorage ? 'Y' : 'N';  // "N" for M (moving), "Y" for T (stored)
 
     const payload: Record<string, any> = {
-      ewbNo: parseInt(sale.eway_bill_no, 10),
+      ewbNo: toEWayBillApiNumber(sale.eway_bill_no),
       vehicleNo: vehicleNo.replace(/\s+/g, '').toUpperCase(),
       vehicleType: vehicleType,                          // "R" or "O" — required
       fromPlace: fromPlace,
@@ -2702,9 +2745,13 @@ export const einvoiceService = {
 
       // Map the details object to a strictly valid E-Way Bill structure
       const rawData = details.Data || details.data || details;
-      
+      const printEwbNo = rawData.ewbNo || rawData.EwbNo || rawData.ewayBillNo || ewbNo;
+      // The existing print menu passes an ordinary EWB even for printcewb.
+      // Preserve that path while accepting an actual 10/11-digit CEWB number.
+      const isConsolidatedNumber = printAction === 'printcewb' && /^(?:[1-9]\d{9}|[1-9]\d{10})$/.test(String(printEwbNo));
+
       const mappedData: any = {
-        ewbNo: parseFloat(rawData.ewbNo || rawData.EwbNo || rawData.ewayBillNo || ewbNo),
+        ewbNo: toEWayBillApiNumber(printEwbNo, isConsolidatedNumber),
         ewayBillDate: rawData.ewayBillDate || rawData.EwayBillDate || rawData.EwbDt || new Date().toLocaleDateString('en-IN'),
         genMode: rawData.genMode || rawData.GenMode || 'API',
         userGstin: companySettings.gstin || '',

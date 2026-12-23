@@ -104,8 +104,7 @@ const CompanySettingsForm: React.FC<CompanySettingsFormProps> = ({
       if (error) throw error;
       setTaxproStatus({ configured: true, credentialVersion: data.credentialVersion, lastTestStatus: null });
       setTaxproCredentials({ nicUsername: '', einvoicePassword: '', ewaybillPassword: '' });
-      sessionStorage.removeItem(`einvoice_token_${formData.gstin}_${formData.einvoice_sandbox ? 'sandbox' : 'prod'}`);
-      sessionStorage.removeItem(`ewaybill_token_${formData.gstin}_${formData.einvoice_sandbox ? 'sandbox' : 'prod'}`);
+      einvoiceService.clearTaxProCredentialCache(formData.gstin, taxproEnvironment === 'sandbox');
       toast({ title: 'Success', description: `TaxPro ${taxproEnvironment} credentials saved securely.` });
     } catch (error) {
       console.error('Error saving TaxPro credentials:', error);
@@ -148,6 +147,7 @@ const CompanySettingsForm: React.FC<CompanySettingsFormProps> = ({
       if (error) throw error;
       setTaxproStatus({ configured: false });
       setTaxproCredentials({ nicUsername: '', einvoicePassword: '', ewaybillPassword: '' });
+      einvoiceService.clearTaxProCredentialCache(formData.gstin, taxproEnvironment === 'sandbox');
       toast({ title: 'Credentials cleared', description: `TaxPro ${taxproEnvironment} credentials were removed.` });
     } catch (error) {
       console.error('Unable to clear TaxPro credentials:', error);

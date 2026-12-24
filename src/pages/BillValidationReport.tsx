@@ -41,7 +41,7 @@ const BillValidationReport = () => {
     try {
       const { data: sales, error } = await reportPages(supabase
         .from('sales')
-        .select('bill_serial_no, sale_date')
+        .select('bill_serial_no, sale_date, loading_place')
         .not('bill_serial_no', 'is', null)
         .not('sale_date', 'is', null)
         .order('created_at', { ascending: true }).order('id'));
@@ -62,7 +62,7 @@ const BillValidationReport = () => {
         // Pass all other bills (excluding current one) to validateBillSequence
         const otherBills = existingBills.filter((_, index) => index !== i);
         
-        const validation = validateBillSequence(bill.bill_serial_no, bill.sale_date, otherBills);
+        const validation = validateBillSequence(bill.bill_serial_no, bill.sale_date, otherBills, false, bill.loading_place);
         
         if (!validation.isValid) {
           // Check if we already recorded this issue (since A conflicting with B will flag both, we can just record it)

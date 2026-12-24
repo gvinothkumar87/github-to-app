@@ -13,7 +13,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Customer, Item, CustomerShipAddress, OutwardEntry } from '@/types';
 import { InvoiceGenerator } from '@/components/InvoiceGenerator';
-import { buildFYPrefix, extractSerialNumber } from '@/utils/financialYear';
+import { buildFYPrefix } from '@/utils/financialYear';
+import { generateSalesSerial, salesForValidation } from '@/services/salesSeries';
 import { validateBillSequence } from '@/utils/billValidation';
 import { OutwardEntrySummary } from '@/components/OutwardEntrySummary';
 import { useLocations } from '@/hooks/useLocations';
@@ -191,37 +192,11 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
         ? buildFYPrefix(basePrefix, billDate)
         : basePrefix;
 
-      // Query only bills matching this FY prefix (scoped to current year)
-      let query = supabase.from('sales_bill_numbers').select('bill_serial_no');
-      if (effectivePrefix) {
-        query = query.like('bill_serial_no', `${effectivePrefix}-%`);
-      }
-
-      const { data: existingBills } = await query;
-
-      let nextNumber = startNo;
-      if (existingBills && existingBills.length > 0) {
-        let maxNumber = 0;
-        existingBills.forEach(bill => {
-          if (effectivePrefix) {
-            const num = extractSerialNumber(bill.bill_serial_no || '');
-            if (!isNaN(num)) maxNumber = Math.max(maxNumber, num);
-          } else {
-            const serialStr = (bill.bill_serial_no || '').trim();
-            if (/^\d+$/.test(serialStr)) {
-              const num = parseInt(serialStr, 10);
-              if (!isNaN(num)) maxNumber = Math.max(maxNumber, num);
-            }
-          }
-        });
-        nextNumber = Math.max(startNo, maxNumber + 1);
-      }
-
-      const serialNumber = nextNumber.toString().padStart(digits, '0');
-      return effectivePrefix ? `${effectivePrefix}-${serialNumber}` : serialNumber;
+      return await generateSalesSerial(loadingPlace, effectivePrefix, startNo, digits);
     } catch (error) {
       console.error('Error generating bill serial:', error);
-      return '1';
+      toast({ variant: 'destructive', title: language === 'english' ? 'Could not load bill numbers' : 'பில் எண்களைப் பெற முடியவில்லை' });
+      return '';
     }
   };
 
@@ -266,17 +241,9 @@ export const SalesForm = ({ onSuccess, onCancel }: SalesFormProps) => {
         : await generateBillSerial(selectedEntry.loading_place));
 
       // Fetch existing bills with same prefix for validation
-      const prefixMatch = finalBillSerial.match(/^(.*?)(\d+)$/);
-      const prefix = prefixMatch ? prefixMatch[1] : '';
-      
-      let query = supabase.from('sales').select('bill_serial_no, sale_date');
-      if (prefix) {
-        query = query.like('bill_serial_no', `${prefix}%`);
-      }
-      
-      const { data: existingBills } = await query;
-      
-      const validation = validateBillSequence(finalBillSerial, saleDate, existingBills || [], useSpecialSerial);
+      if (!finalBillSerial) return;
+      const existingBills = await salesForValidation(finalBillSerial);
+      const validation = validateBillSequence(finalBillSerial, saleDate, existingBills, useSpecialSerial, selectedEntry.loading_place);
       if (!validation.isValid) {
         toast({
           title: language === 'english' ? 'Sequence Error' : 'வரிசை பிழை',

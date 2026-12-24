@@ -13,16 +13,13 @@ import QRCode from 'qrcode';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { generateInvoiceHtml } from '@/utils/invoiceTemplate';
+import { invoiceLocation } from '@/utils/invoiceLogo';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-
-const normalizeLocationCode = (code?: string | null) => (code || '').toString().trim().toUpperCase();
-
-const getDefaultCompanyDetails = (locationCode: string = '') => null;
 
 export const MobileInvoiceGenerator: React.FC = () => {
   const { billId, id } = useParams();
@@ -34,7 +31,6 @@ export const MobileInvoiceGenerator: React.FC = () => {
   const [sale, setSale] = useState<any>(state?.sale || null);
   const [allSales, setAllSales] = useState<any[]>([]);
   const [allSalesItems, setAllSalesItems] = useState<any[]>([]);
-  const [companySettings, setCompanySettings] = useState<any>(null);
   const [showIrnDialog, setShowIrnDialog] = useState(false);
   const [irnValue, setIrnValue] = useState('');
   const [irnLoading, setIrnLoading] = useState(false);
@@ -95,41 +91,15 @@ export const MobileInvoiceGenerator: React.FC = () => {
     }
   }, [saleId, sales, items, state]);
 
-  useEffect(() => {
-    if (!sale) return;
-
-    const outwardEntryRecord = outwardEntries.find((entry: any) => entry.id === sale.outward_entry_id) as any;
-    const preferredLocation =
-      normalizeLocationCode(
-        outwardEntryRecord?.loading_place ||
-        sale.loading_place ||
-        (companySettingsData as any[])[0]?.location_code
-      ) || 'PULIVANTHI';
-
-    if (companySettingsData.length > 0) {
-      const matchingSettings = (companySettingsData as any[]).find(
-        (cs: any) => normalizeLocationCode(cs.location_code) === preferredLocation
-      );
-      const fallbackSettings =
-        matchingSettings ||
-        (companySettingsData as any[]).find((cs: any) => cs.is_active) ||
-        (companySettingsData as any[])[0];
-
-      if (fallbackSettings) {
-        setCompanySettings(fallbackSettings);
-        return;
-      }
-    }
-
-    setCompanySettings(null);
-  }, [companySettingsData, sale, outwardEntries]);
-
   // Use data from state first, fall back to fetching from offline data
   const customer: any = state?.customer || (sale ? customers.find((c: any) => c.id === sale.customer_id) : null);
   const item: any = state?.item || (sale ? items.find((i: any) => i.id === sale.item_id) : null);
   const outwardEntry: any = state?.outwardEntry || (sale ? outwardEntries.find((e: any) => e.id === sale.outward_entry_id) : null);
 
-  const effectiveCompanySettings = companySettings;
+  const preferredLocation = invoiceLocation(sale?.loading_place, outwardEntry?.loading_place);
+  const effectiveCompanySettings = (companySettingsData as any[]).find(
+    cs => preferredLocation && cs.is_active && invoiceLocation(cs.location_code) === preferredLocation
+  );
 
   const calculateAmounts = () => {
     if (!allSales.length || !allSalesItems.length) {
@@ -196,7 +166,7 @@ export const MobileInvoiceGenerator: React.FC = () => {
   };
 
   const generateEInvoiceJSON = async () => {
-    if (!sale || !customer || !item) {
+    if (!sale || !customer || !item || !effectiveCompanySettings) {
       toast({
         title: language === 'english' ? 'Error' : 'பிழை',
         description: language === 'english' ? 'Missing required data for invoice' : 'பில்லுக்கு தேவையான தகவல் இல்லை',
@@ -417,7 +387,7 @@ export const MobileInvoiceGenerator: React.FC = () => {
   };
 
   const downloadPDF = async () => {
-    if (!sale || !customer || !item) {
+    if (!sale || !customer || !item || !effectiveCompanySettings) {
       toast({
         title: language === 'english' ? 'Error' : 'பிழை',
         description: language === 'english' ? 'Missing required data for PDF' : 'PDF க்கு தேவையான தகவல் இல்லை',
@@ -428,9 +398,10 @@ export const MobileInvoiceGenerator: React.FC = () => {
 
     // Generate QR code if IRN exists
     let qrCodeDataUrl = '';
-    if (sale.irn) {
+    const qrContent = sale.signed_qrcode || sale.irn;
+    if (qrContent) {
       try {
-        qrCodeDataUrl = await QRCode.toDataURL(sale.irn, {
+        qrCodeDataUrl = await QRCode.toDataURL(qrContent, {
           width: 120,
           margin: 1,
           color: { dark: '#000000', light: '#FFFFFF' },

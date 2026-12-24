@@ -3,13 +3,42 @@ import { getFinancialYear } from './financialYear';
 export interface BillRecord {
   bill_serial_no: string | null;
   sale_date: string | null;
+  loading_place?: string | null;
+}
+
+type SerialRecord = Pick<BillRecord, 'bill_serial_no' | 'loading_place'>;
+
+function differentLocation(place: string | undefined, bill: SerialRecord) {
+  const current = place?.trim().toUpperCase();
+  const previous = bill.loading_place?.trim().toUpperCase();
+  return current && previous && current !== previous;
+}
+
+export function nextSalesSerial(
+  bills: SerialRecord[], place: string, prefix: string, start: number, digits: number
+) {
+  const head = prefix ? prefix + '-' : '';
+  const reserved = new Set<string>();
+  let next = start;
+  for (const bill of bills) {
+    const serial = bill.bill_serial_no?.trim();
+    if (!serial?.startsWith(head)) continue;
+    const suffix = serial.slice(head.length);
+    if (!/^\d+$/.test(suffix)) continue;
+    reserved.add(serial);
+    if (prefix || !differentLocation(place, bill)) next = Math.max(next, Number(suffix) + 1);
+  }
+  // An identical printed number is reserved even at another location.
+  while (reserved.has(head + String(next).padStart(digits, '0'))) next++;
+  return head + String(next).padStart(digits, '0');
 }
 
 export function validateBillSequence(
   newBillSerial: string,
   newSaleDate: string, // YYYY-MM-DD
   existingBills: BillRecord[],
-  isSpecialSerial: boolean = false
+  isSpecialSerial: boolean = false,
+  loadingPlace?: string
 ): { isValid: boolean; error?: string; errorEn?: string; errorTa?: string } {
   if (!newBillSerial || !newSaleDate) return { isValid: true };
 
@@ -29,6 +58,9 @@ export function validateBillSequence(
     // Check FY first
     const billFY = getFinancialYear(new Date(bill.sale_date));
     if (billFY !== newFY) return false;
+    if (!prefix && differentLocation(loadingPlace, bill)) {
+      return bill.bill_serial_no === newBillSerial;
+    }
 
     const bMatch = bill.bill_serial_no.match(/^(.*?)(\d+)$/);
     if (!bMatch) return false;

@@ -15,7 +15,8 @@ import { useToast } from '@/hooks/use-toast';
 import { MobileLayout } from '../components/MobileLayout';
 import { useEnhancedOfflineData } from '../hooks/useEnhancedOfflineData';
 import { supabase } from '@/integrations/supabase/client';
-import { buildFYPrefix, extractSerialNumber } from '@/utils/financialYear';
+import { buildFYPrefix } from '@/utils/financialYear';
+import { generateSalesSerial } from '@/services/salesSeries';
 import { validateBillSequence } from '@/utils/billValidation';
 
 const MobileSalesForm: React.FC = () => {
@@ -162,44 +163,11 @@ const MobileSalesForm: React.FC = () => {
         ? buildFYPrefix(basePrefix, billDate)
         : basePrefix;
 
-      const history = navigator.onLine
-        ? await supabase.from('sales_bill_numbers').select('bill_serial_no') : { data: [] };
-      const sales = [...(salesData || []), ...(history.data || [])];
-      let existingBills: any[];
-
-      if (effectivePrefix) {
-        existingBills = sales.filter((sale: any) =>
-          sale.bill_serial_no && sale.bill_serial_no.startsWith(`${effectivePrefix}-`)
-        );
-      } else {
-        existingBills = sales.filter((sale: any) =>
-          sale.bill_serial_no && /^[0-9]+$/.test(sale.bill_serial_no) && !sale.bill_serial_no.startsWith('D')
-        );
-      }
-
-      let nextNumber = startNo;
-      if (existingBills.length > 0) {
-        let maxNumber = 0;
-        existingBills.forEach(sale => {
-          if (effectivePrefix) {
-            const num = extractSerialNumber(sale.bill_serial_no || '');
-            if (!isNaN(num)) maxNumber = Math.max(maxNumber, num);
-          } else {
-            const serialStr = (sale.bill_serial_no || '').trim();
-            if (/^\d+$/.test(serialStr)) {
-              const num = parseInt(serialStr, 10);
-              if (!isNaN(num)) maxNumber = Math.max(maxNumber, num);
-            }
-          }
-        });
-        nextNumber = Math.max(startNo, maxNumber + 1);
-      }
-
-      const serialNumber = nextNumber.toString().padStart(digits, '0');
-      return effectivePrefix ? `${effectivePrefix}-${serialNumber}` : serialNumber;
+      return await generateSalesSerial(loadingPlace, effectivePrefix, startNo, digits, salesData);
     } catch (error) {
       console.error('Error generating bill serial:', error);
-      return '1';
+      toast({ variant: 'destructive', title: language === 'english' ? 'Could not load bill numbers' : 'பில் எண்களைப் பெற முடியவில்லை' });
+      return '';
     }
   };
 
@@ -242,7 +210,8 @@ const MobileSalesForm: React.FC = () => {
           : await generateBillSerial(selectedEntry.loading_place);
       }
 
-      const validation = validateBillSequence(finalFormData.bill_serial_no, finalFormData.sale_date, salesData || [], useSpecialSerial);
+      if (!finalFormData.bill_serial_no) return;
+      const validation = validateBillSequence(finalFormData.bill_serial_no, finalFormData.sale_date, salesData || [], useSpecialSerial, finalFormData.loading_place);
       if (!validation.isValid) {
         toast({
           variant: 'destructive',

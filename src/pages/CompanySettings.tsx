@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { PageLayout } from '@/components/PageLayout';
 import CompanySettingsForm from '@/components/forms/CompanySettingsForm';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { supabase } from '@/integrations/supabase/client';
-import { CompanySetting, COMPANY_SETTINGS_PUBLIC_COLUMNS } from '@/types/company';
+import type { CompanySetting } from '@/types/company';
+import { invoiceLocations } from '@/services/invoiceLocations';
+import { companyMonogram, validLogo } from '@/utils/invoiceLogo';
 import { Button } from '@/components/ui/button';
 import { Plus, Pencil, MapPin } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -21,10 +22,7 @@ const CompanySettings = () => {
   const fetchSettings = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('company_settings')
-        .select(COMPANY_SETTINGS_PUBLIC_COLUMNS)
-        .order('location_name');
+      const { data, error } = await invoiceLocations();
 
       if (error) throw error;
       setSettings(data || []);
@@ -104,7 +102,10 @@ const CompanySettings = () => {
                   <div className="flex items-start justify-between">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 text-muted-foreground" />
+                        {validLogo(setting.invoice_logo) || setting.company_name?.trim() ? (
+                          <img src={validLogo(setting.invoice_logo) ? setting.invoice_logo : companyMonogram(setting.company_name) ?? undefined}
+                            alt={setting.location_name} className="h-12 w-12 object-contain" />
+                        ) : <MapPin className="h-4 w-4 text-muted-foreground" />}
                         <h3 className="font-semibold text-lg">{setting.location_name}</h3>
                       </div>
                       <p className="text-sm text-muted-foreground pl-6">{setting.location_code}</p>

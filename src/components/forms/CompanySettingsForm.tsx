@@ -11,6 +11,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { CompanySetting } from "@/types/company";
 import { getFinancialYear } from "@/utils/financialYear";
 import { einvoiceService } from "@/services/einvoiceService";
+import { companyMonogram, prepareInvoiceLogo, validLogo } from "@/utils/invoiceLogo";
 
 interface CompanySettingsFormProps {
   setting?: CompanySetting;
@@ -26,6 +27,27 @@ const CompanySettingsForm: React.FC<CompanySettingsFormProps> = ({
   const { toast } = useToast();
   const { language } = useLanguage();
   const [loading, setLoading] = useState(false);
+  const [processingLogo, setProcessingLogo] = useState(false);
+  const [logo, setLogo] = useState(setting?.invoice_logo ?? null);
+  const english = language === 'english';
+
+  const chooseLogo = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setProcessingLogo(true);
+    try {
+      setLogo(await prepareInvoiceLogo(file));
+    } catch {
+      toast({
+        title: english ? 'Could not load logo' : 'லோகோவை ஏற்ற முடியவில்லை',
+        description: english ? 'Choose a valid PNG, JPEG or WebP image up to 5 MB.' : '5 MB வரை உள்ள PNG, JPEG அல்லது WebP படத்தைத் தேர்ந்தெடுக்கவும்.',
+        variant: 'destructive',
+      });
+    } finally {
+      setProcessingLogo(false);
+    }
+  };
   const [taxproLoading, setTaxproLoading] = useState(false);
   const [taxproStatus, setTaxproStatus] = useState<{ configured: boolean; credentialVersion?: number | null; lastTestStatus?: string | null }>({ configured: false });
   const [taxproCredentials, setTaxproCredentials] = useState({ nicUsername: '', einvoicePassword: '', ewaybillPassword: '' });
@@ -74,6 +96,7 @@ const CompanySettingsForm: React.FC<CompanySettingsFormProps> = ({
   });
 
   const taxproEnvironment = formData.einvoice_sandbox ? 'sandbox' : 'production';
+  const previewLogo = validLogo(logo) ? logo : companyMonogram(formData.company_name);
 
   const loadTaxproStatus = useCallback(async () => {
     if (!setting?.id || !formData.gstin) return;
@@ -159,11 +182,13 @@ const CompanySettingsForm: React.FC<CompanySettingsFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (processingLogo || loading) return;
     setLoading(true);
 
     try {
       const submitData = {
         ...formData,
+        ...(logo !== (setting?.invoice_logo ?? null) ? { invoice_logo: logo } : {}),
         pin_code: parseInt(formData.pin_code) || 0,
         start_bill_no: parseInt(formData.start_bill_no) || 1,
         start_debit_note_no: parseInt(formData.start_debit_note_no) || 1,
@@ -187,7 +212,8 @@ const CompanySettingsForm: React.FC<CompanySettingsFormProps> = ({
         const { error } = await supabase
           .from('company_settings')
           .update(submitData)
-          .eq('id', setting.id);
+          .eq('id', setting.id)
+          .select('id').single();
 
         if (error) throw error;
 
@@ -293,6 +319,26 @@ const CompanySettingsForm: React.FC<CompanySettingsFormProps> = ({
                 required
               />
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 rounded-lg border p-4">
+            {previewLogo && <img className="h-20 w-20 rounded border bg-white object-contain p-1"
+              alt={english ? 'Invoice logo preview' : 'லோகோ முன்னோட்டம்'} src={previewLogo} />}
+            <div className="min-w-0 flex-1 space-y-2">
+              <Label htmlFor="invoice_logo">{english ? 'Invoice logo for this location' : 'இந்த இடத்திற்கான இன்வாய்ஸ் லோகோ'}</Label>
+              <p className="text-sm text-muted-foreground">{english
+                ? 'Without an e-invoice QR code, invoices show this logo or the company initials. PNG, JPEG or WebP up to 5 MB.'
+                : 'இ-இன்வாய்ஸ் QR குறியீடு இல்லாவிட்டால் லோகோ அல்லது நிறுவனத்தின் முதலெழுத்துகள் காட்டப்படும். PNG, JPEG அல்லது WebP, 5 MB வரை.'}</p>
+              {setting && setting.invoice_logo === undefined ? (
+                <p className="text-sm text-amber-700">{english ? 'Logo setup requires the database update.' : 'லோகோ அமைக்க தரவுத்தளப் புதுப்பிப்பு தேவை.'}</p>
+              ) : (
+                <Input id="invoice_logo" type="file" accept="image/png,image/jpeg,image/webp"
+                  disabled={processingLogo || loading} onChange={chooseLogo} />
+              )}
+              {processingLogo && <p role="status">{english ? 'Preparing logo…' : 'லோகோ தயாராகிறது…'}</p>}
+            </div>
+            {logo && <Button type="button" variant="outline" disabled={processingLogo || loading}
+              onClick={() => setLogo(null)}>{english ? 'Remove logo' : 'லோகோவை நீக்கு'}</Button>}
           </div>
 
           <div className="space-y-4">
@@ -759,7 +805,7 @@ const CompanySettingsForm: React.FC<CompanySettingsFormProps> = ({
           </div>
 
           <div className="flex gap-4 pt-4">
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading || processingLogo}>
               {loading
                 ? (language === 'english' ? 'Saving...' : 'சேமிக்கப்படுகிறது...')
                 : setting

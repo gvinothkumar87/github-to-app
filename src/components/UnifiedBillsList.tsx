@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Sale, OutwardEntry, Customer, Item, DebitNote, CreditNote, CustomerShipAddress } from '@/types';
-import { Edit, FileText, Search, Trash2, Image } from 'lucide-react';
+import { Ban, Edit, FileText, Printer, Search, Trash2, Image } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
@@ -79,6 +79,12 @@ export const UnifiedBillsList = ({
   const { locations } = useLocations();
   const { toast } = useToast();
   const { language, getDisplayName } = useLanguage();
+  const actionProps = (label: string) => ({
+    size: 'icon' as const,
+    className: 'h-9 w-9 shrink-0',
+    title: label,
+    'aria-label': label,
+  });
 
   // Helper function to extract Google Drive file ID and create direct view URL
   const getGoogleDriveViewUrl = (url: string | null | undefined): string | null => {
@@ -685,7 +691,7 @@ export const UnifiedBillsList = ({
                       {bill.type !== 'sale' && bill.type !== 'outward_entry' && '-'}
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex w-max flex-nowrap items-center gap-1">
                         {isAdmin && bill.type === 'outward_entry' && bill.outward_entry?.is_completed &&
                           bill.outward_entry.is_posted && bill.outward_entry.ledger_transaction_id && (
                             <LinkDirectBill entry={bill.outward_entry} customer={bill.customer_name} saleCustomers={saleCustomers}
@@ -696,36 +702,35 @@ export const UnifiedBillsList = ({
                               }} />
                           )}
                         <Button
-                          size="sm"
+                          {...actionProps(language === 'english' ? 'Edit' : 'திருத்து')}
                           variant="outline"
                           onClick={() => handleEdit(bill)}
-                          className="flex items-center gap-1"
                         >
-                          <Edit className="h-3 w-3" />
-                          {language === 'english' ? 'Edit' : 'திருத்து'}
+                          <Edit aria-hidden="true" />
                         </Button>
                         {bill.type !== 'outward_entry' && (
                           <Button
-                            size="sm"
+                            {...actionProps(language === 'english' ? 'Print' : 'அச்சிடு')}
                             onClick={() => handlePrint(bill)}
-                            className="flex items-center gap-1"
                           >
-                            <FileText className="h-3 w-3" />
-                            {language === 'english' ? 'Print' : 'அச்சிடு'}
+                            <Printer aria-hidden="true" />
                           </Button>
                         )}
-                        <Button size="sm" variant="outline" disabled={cancelBusy} onClick={() => { setCancelReason(''); setCancellingBill(bill); }}>
-                          {language === 'english' ? 'Cancel bill' : 'பில் ரத்து'}
+                        <Button
+                          {...actionProps(language === 'english' ? 'Cancel bill' : 'பில் ரத்து')}
+                          variant="outline"
+                          disabled={cancelBusy}
+                          onClick={() => { setCancelReason(''); setCancellingBill(bill); }}
+                        >
+                          <Ban aria-hidden="true" />
                         </Button>
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <Button
-                              size="sm"
+                              {...actionProps(language === 'english' ? 'Delete' : 'நீக்கு')}
                               variant="destructive"
-                              className="flex items-center gap-1"
                             >
-                              <Trash2 className="h-3 w-3" />
-                              {language === 'english' ? 'Delete' : 'நீக்கு'}
+                              <Trash2 aria-hidden="true" />
                             </Button>
                           </AlertDialogTrigger>
                           <AlertDialogContent>

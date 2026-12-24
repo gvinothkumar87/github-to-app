@@ -4,7 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Download, FileText, Edit, ShieldAlert, Truck, CheckCircle, Ban, RefreshCw, Calendar, ChevronDown, Printer } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { COMPANY_SETTINGS_PUBLIC_COLUMNS } from '@/types/company';
+import { invoiceLocations } from '@/services/invoiceLocations';
+import { companyMonogram, invoiceLocation, locationLogo } from '@/utils/invoiceLogo';
 import { useState, useEffect } from 'react';
 import { IrnInputDialog } from '@/components/IrnInputDialog';
 import { buildEInvoiceShipDetails, einvoiceService } from '@/services/einvoiceService';
@@ -36,6 +37,7 @@ export const InvoiceGenerator = ({ sale, outwardEntry, customer, shipToAddress, 
   const { language, getDisplayName } = useLanguage();
   const { toast } = useToast();
   const [companySettings, setCompanySettings] = useState<any>(null);
+  const [loadingCompany, setLoadingCompany] = useState(true);
   const [showIrnDialog, setShowIrnDialog] = useState(false);
   const [currentSale, setCurrentSale] = useState(sale);
   const [currentShipToAddress, setCurrentShipToAddress] = useState<CustomerShipAddress | null>(shipToAddress || null);
@@ -127,46 +129,28 @@ export const InvoiceGenerator = ({ sale, outwardEntry, customer, shipToAddress, 
     fetchAllSalesForBill();
   }, [sale.bill_serial_no, sale.customer_id, sale.sale_date, sale.id, shipToAddress]);
 
+  const billingLocation = invoiceLocation(sale.loading_place, outwardEntry?.loading_place);
+  const previewLogo = billingLocation && billingLocation === invoiceLocation(companySettings?.location_code)
+    ? locationLogo(companySettings, billingLocation) ?? companyMonogram(companySettings?.company_name) : null;
   useEffect(() => {
+    let active = true;
+    setLoadingCompany(true);
+    setCompanySettings(null);
     const fetchCompanySettings = async () => {
       try {
-        // Determine loading place: prioritize sale.loading_place (for direct sales), then outward entry, then default
-        const loadingPlace = sale.loading_place || outwardEntry?.loading_place || 'PULIVANTHI';
-
-        console.log('Loading company settings for mill:', loadingPlace);
-
-        const { data, error } = await supabase
-          .from('company_settings')
-          .select(COMPANY_SETTINGS_PUBLIC_COLUMNS)
-          .eq('location_code', loadingPlace)
-          .eq('is_active', true)
-          .single();
-
-        if (error) {
-          console.error('Error fetching company settings:', error);
-          // Fallback to hardcoded values
-          setCompanySettings(getDefaultCompanyDetails(loadingPlace));
-        } else {
-          setCompanySettings(data);
-        }
+        const { data, error } = await invoiceLocations(billingLocation || 'PULIVANTHI');
+        if (error) throw error;
+        if (active) setCompanySettings(data?.[0] ?? null);
       } catch (error) {
-        console.error('Error:', error);
-        // Use the correct loading place for fallback
-        const loadingPlace = sale.loading_place || outwardEntry?.loading_place || 'PULIVANTHI';
-        setCompanySettings(getDefaultCompanyDetails(loadingPlace));
+        console.error('Error fetching company settings:', error);
+      } finally {
+        if (active) setLoadingCompany(false);
       }
     };
 
     fetchCompanySettings();
-  }, [sale.loading_place, outwardEntry?.loading_place]);
-
-
-
-  const getDefaultCompanyDetails = (loadingPlace: string) => {
-    // Return empty/null to force usage of database settings
-    // This ensures we don't accidentally use hardcoded outdated details
-    return null;
-  };
+    return () => { active = false; };
+  }, [billingLocation]);
 
   const handlePrintButtonClick = () => {
     printInvoice();
@@ -674,7 +658,6 @@ export const InvoiceGenerator = ({ sale, outwardEntry, customer, shipToAddress, 
     }
 
     console.log('Generating JSON with customer:', customer);
-    console.log('Company settings:', companySettings);
 
     // Use customer details directly from database
     const customerAddress = customer.address_english || customer.address_tamil || "";
@@ -968,6 +951,9 @@ export const InvoiceGenerator = ({ sale, outwardEntry, customer, shipToAddress, 
         <div className="space-y-6">
           {/* Company Details */}
           <div className="bg-muted p-4 rounded-lg">
+            {previewLogo && !currentSale.signed_qrcode && !currentSale.irn && (
+              <img className="float-right ml-3 h-16 w-16 object-contain" src={previewLogo} alt="Location logo" />
+            )}
             <h3 className="font-semibold text-lg mb-2">{companySettings?.company_name || "GOVINDAN RICE MILL"}</h3>
             <p className="text-sm">
               {companySettings?.address_line1}, {companySettings?.address_line2}
@@ -1477,7 +1463,7 @@ export const InvoiceGenerator = ({ sale, outwardEntry, customer, shipToAddress, 
 
           {/* Actions */}
           <div className="flex gap-2 flex-wrap">
-            <Button onClick={handlePrintButtonClick} className="flex items-center gap-2">
+            <Button onClick={handlePrintButtonClick} disabled={loadingCompany} className="flex items-center gap-2">
               <Download className="h-4 w-4" />
               {language === 'english' ? 'Print Invoice' : 'இன்வாய்ஸ் அச்சிடவும்'}
             </Button>

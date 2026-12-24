@@ -3,6 +3,7 @@ export interface CompanySetting {
   location_code: string;
   location_name: string;
   company_name: string;
+  invoice_logo?: string | null;
   gstin: string;
   address_line1: string;
   address_line2?: string;

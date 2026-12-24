@@ -599,6 +599,7 @@ export type Database = {
       }
       company_settings: {
         Row: {
+          invoice_logo: string | null
           address_line1: string
           address_line2: string | null
           bank_account_no: string | null
@@ -644,6 +645,7 @@ export type Database = {
           address_line2?: string | null
           bank_account_no?: string | null
           bank_branch?: string | null
+          invoice_logo?: string | null
           bank_ifsc?: string | null
           bank_name?: string | null
           bill_digits?: number | null
@@ -685,6 +687,7 @@ export type Database = {
           address_line2?: string | null
           bank_account_no?: string | null
           bank_branch?: string | null
+          invoice_logo?: string | null
           bank_ifsc?: string | null
           bank_name?: string | null
           bill_digits?: number | null

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { usePageAccessVersion } from './usePageAccessVersion';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdminCheck } from '@/hooks/useAdminCheck';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,51 +13,28 @@ export interface AccessiblePage {
 
 export const usePageAccess = () => {
     const { user } = useAuth();
-    const { isAdmin } = useAdminCheck();
-    const [accessiblePages, setAccessiblePages] = useState<AccessiblePage[]>([]);
-    const [loading, setLoading] = useState(true);
-
-    useEffect(() => {
-        const fetchAccessiblePages = async () => {
-            if (!user) {
-                setAccessiblePages([]);
-                setLoading(false);
-                return;
-            }
-
-            if (isAdmin) {
-                // Admins have access to everything, but we might want to know specific pages for UI purposes
-                // effectively, we can return all pages or just rely on the isAdmin check.
-                // For consistency, let's fetch all pages if admin, or just bypass checks.
-                // But the checkAccess function will handle isAdmin.
-                // Let's just fetch accessible pages for granularity if needed, 
-                // but for now, we depend on the RPC.
-            }
-
-            try {
-                const { data, error } = await supabase.rpc('get_user_accessible_pages', {
-                    _user_id: user.id
-                }) as any;
-
-                if (error) {
-                    console.error('Error fetching accessible pages:', error);
-                    setAccessiblePages([]);
-                } else {
-                    setAccessiblePages(data || []);
-                }
-            } catch (err) {
-                console.error('Unexpected error in usePageAccess:', err);
-                setAccessiblePages([]);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchAccessiblePages();
-    }, [user, isAdmin]);
+    const { isAdmin, loading: checkingRole } = useAdminCheck();
+    const userId = user?.id;
+    const version = usePageAccessVersion(userId);
+    const query = useQuery({
+        queryKey: ['page-access', userId, isAdmin, version.data],
+        enabled: !!userId && version.isSuccess,
+        gcTime: 30 * 60_000,
+        staleTime: Infinity,
+        retry: 2,
+        queryFn: async ({ signal }): Promise<AccessiblePage[]> => {
+            const { data, error } = await supabase.rpc('get_user_accessible_pages', {
+                _user_id: userId!
+            }).abortSignal(signal);
+            if (error) throw error;
+            return data ?? [];
+        },
+    });
+    const accessiblePages = version.isError || query.isError ? [] : query.data ?? [];
+    const loading = !!userId && (checkingRole || version.isLoading || query.isLoading);
 
     const checkAccess = (path: string): boolean => {
-        if (loading) return false; // Or true? Better safe.
+        if (!userId || loading) return false;
         if (isAdmin) return true;
 
         // Normalize path to remove trailing slashes or handle sub-routes if necessary

@@ -1,4 +1,5 @@
 import { getEwayBillStyles, getEwayBillContentHtml } from './ewayBillTemplate';
+import { companyMonogram, invoiceLocation, locationLogo } from './invoiceLogo';
 
 export const generateInvoiceHtml = ({
   sale,
@@ -18,8 +19,7 @@ export const generateInvoiceHtml = ({
   allGstZero,
   qrCodeDataUrl,
   ewbQrCodeDataUrl,
-  ewbDetails,
-  windowOrigin = window?.location?.origin || ''
+  ewbDetails
 }: any) => {
   const currentSale = sale; // Map sale to currentSale for the template
   const shipTo = shipToAddress ? {
@@ -55,9 +55,14 @@ export const generateInvoiceHtml = ({
 
   const signHtml = companySettings ? `for ${companySettings.company_name}` : `for [Company Name]`;
 
-  const logoHtml = currentSale.irn && qrCodeDataUrl
+  const location = invoiceLocation(sale.loading_place, outwardEntry?.loading_place);
+  const logo = locationLogo(companySettings, location);
+  const initials = !qrCodeDataUrl && !logo && location && location === invoiceLocation(companySettings?.location_code)
+    ? companyMonogram(companySettings?.company_name) : null;
+  const logoHtml = qrCodeDataUrl
     ? '<img src="' + qrCodeDataUrl + '" alt="IRN QR Code" class="logo irn-qr-logo" />'
-    : '<img src="' + windowOrigin + '/lovable-uploads/8ef45f84-cd7a-4909-9f31-86a578d28f2f.png" alt="GRM Logo" class="logo" onerror="this.style.display=\'none\'" />';
+    : logo ? '<img src="' + logo + '" alt="Location logo" class="logo" />'
+    : initials ? '<img src="' + initials + '" alt="Company initials" class="logo company-initials" />' : '';
 
   return `
         <!DOCTYPE html>

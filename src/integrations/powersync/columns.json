@@ -252,6 +252,7 @@
     "updated_at": "timestamp"
   },
   "company_settings": {
+    "invoice_logo": "text",
     "location_code": "text",
     "location_name": "text",
     "company_name": "text",

@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
+import { useLocations } from '@/hooks/useLocations';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { OutwardEntry, Customer, Item } from '@/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -26,7 +27,9 @@ export const EditOutwardEntryForm = ({ outwardEntry, customer, item, onSuccess, 
   const [entryDate, setEntryDate] = useState(outwardEntry.entry_date);
   const [lorryNo, setLorryNo] = useState(outwardEntry.lorry_no);
   const [driverMobile, setDriverMobile] = useState(outwardEntry.driver_mobile);
-  const [loadingPlace, setLoadingPlace] = useState(outwardEntry.loading_place);
+  const { locations, loading: loadingLocations, error: locationError } = useLocations();
+  const savedPlace = outwardEntry.loading_place;
+  const [loadingPlace, setLoadingPlace] = useState(savedPlace);
   const [emptyWeight, setEmptyWeight] = useState(outwardEntry.empty_weight.toString());
   const [loadWeight, setLoadWeight] = useState(outwardEntry.load_weight?.toString() || '');
   const [remarks, setRemarks] = useState(outwardEntry.remarks || '');
@@ -313,13 +316,28 @@ export const EditOutwardEntryForm = ({ outwardEntry, customer, item, onSuccess, 
             <Label htmlFor="loadingPlace">
               {language === 'english' ? 'Loading Place' : 'ஏற்றும் இடம்'}
             </Label>
-            <Input
-              id="loadingPlace"
-              type="text"
-              value={loadingPlace}
-              onChange={(e) => setLoadingPlace(e.target.value)}
-              placeholder={language === 'english' ? 'Enter loading place...' : 'ஏற்றும் இடத்தை உள்ளிடவும்...'}
-            />
+            <Select value={loadingPlace ?? ''} onValueChange={setLoadingPlace} disabled={!locations.length}>
+              <SelectTrigger id="loadingPlace">
+                <SelectValue placeholder={language === 'english' ? 'Select location' : 'இடத்தை தேர்ந்தெடுக்கவும்'} />
+              </SelectTrigger>
+              <SelectContent>
+                {savedPlace && !locations.some(loc => loc.location_code === savedPlace) && (
+                  <SelectItem value={savedPlace}>{savedPlace}</SelectItem>
+                )}
+                {locations.map(loc => (
+                  <SelectItem key={loc.location_code} value={loc.location_code}>
+                    {loc.location_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {!loadingLocations && !locations.length && (
+              <p className="text-sm text-muted-foreground" role="status">
+                {locationError
+                  ? (language === 'english' ? 'Could not load locations.' : 'இடங்களைப் பெற முடியவில்லை.')
+                  : (language === 'english' ? 'No active locations.' : 'செயலில் உள்ள இடங்கள் இல்லை.')}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

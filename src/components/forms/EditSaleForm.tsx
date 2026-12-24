@@ -211,15 +211,15 @@ export const EditSaleForm = ({ sale, outwardEntry, customer, item, onSuccess, on
 
       // Exclude every row of this invoice, including grouped products.
       const editedIds = new Set(originalLines.map(line => line.id));
-      const existingBills: { bill_serial_no: string; sale_date: string }[] = [];
+      const existingBills: { bill_serial_no: string; sale_date: string; loading_place: string }[] = [];
       for (let offset = 0; ; offset += 1000) {
         const { data: bills, error } = await supabase.from('sales')
-          .select('id, bill_serial_no, sale_date').order('id').range(offset, offset + 999);
+          .select('id, bill_serial_no, sale_date, loading_place').order('id').range(offset, offset + 999);
         if (error) throw error;
         existingBills.push(...(bills || []).filter(bill => !editedIds.has(bill.id)));
         if (!bills || bills.length < 1000) break;
       }
-      const validation = validateBillSequence(billSerialNo.trim(), saleDate, existingBills, /^D\d+$/i.test(billSerialNo.trim()));
+      const validation = validateBillSequence(billSerialNo.trim(), saleDate, existingBills, /^D\d+$/i.test(billSerialNo.trim()), loadingPlace);
       if (!validation.isValid) throw new Error(language === 'english' ? validation.errorEn : validation.errorTa);
 
       // Submit the original membership, even for products removed in the editor.
